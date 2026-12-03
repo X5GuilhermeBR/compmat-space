@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
-import { ESPESSURA_DIVISORIA, PLANTA, type BaiaLayout } from "../config/planta";
+import { CADEIRA_MESA, ESPESSURA_DIVISORIA, PLANTA, type BaiaLayout } from "../config/planta";
 import { iniciais } from "../domain/reservas";
 import { NIVEL_ROTULO, TURNOS, TURNO_INFO, type Reserva, type Turno } from "../domain/tipos";
 import { cx } from "./ui";
@@ -15,6 +15,36 @@ export interface EstadoBaia {
 }
 
 const RAIO_FOTO = 21;
+const RAIO_PAREDE = 20;
+
+/**
+ * Contorno da sala em L: o retângulo da sala sem o recorte do canto superior esquerdo.
+ * Cantos externos arredondados; o canto interno do recorte fica reto.
+ */
+function contornoDaSala(): string {
+  const { sala, recorte } = PLANTA;
+  const x0 = sala.x;
+  const y0 = sala.y;
+  const x1 = sala.x + sala.largura;
+  const y1 = sala.y + sala.altura;
+  const rx = recorte.x + recorte.largura;
+  const ry = recorte.y + recorte.altura;
+  const r = RAIO_PAREDE;
+  return [
+    `M ${rx} ${y0 + r}`,
+    `Q ${rx} ${y0} ${rx + r} ${y0}`,
+    `L ${x1 - r} ${y0}`,
+    `Q ${x1} ${y0} ${x1} ${y0 + r}`,
+    `L ${x1} ${y1 - r}`,
+    `Q ${x1} ${y1} ${x1 - r} ${y1}`,
+    `L ${x0 + r} ${y1}`,
+    `Q ${x0} ${y1} ${x0} ${y1 - r}`,
+    `L ${x0} ${ry + r}`,
+    `Q ${x0} ${ry} ${x0 + r} ${ry}`,
+    `L ${rx} ${ry}`,
+    "Z",
+  ].join(" ");
+}
 
 const CORES = {
   livre: { fundo: "var(--surface)", borda: "var(--border-strong)", texto: "var(--muted)" },
@@ -38,7 +68,8 @@ export function Planta({
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [dica, setDica] = useState<{ baia: number; x: number; y: number } | null>(null);
-  const { sala, rotuloCorredor, entrada, impressora, mesaCentral } = PLANTA;
+  const { rotuloCorredor, recorte, porta, armarios, impressora, mesaCentral } = PLANTA;
+  const contorno = contornoDaSala();
   const cadeirasPorLado = Math.ceil(mesaCentral.lugares / 2);
   const ordenadas = [...PLANTA.baias].sort((a, b) => a.numero - b.numero);
 
@@ -57,7 +88,8 @@ export function Planta({
         role="group"
         aria-label="Planta da sala com as baias"
       >
-        <rect x={sala.x} y={sala.y} width={sala.largura} height={sala.altura} rx="20" fill="var(--surface-2)" fillOpacity="0.55" stroke="var(--border-strong)" strokeWidth="2" />
+        {/* parede da sala, contornando o recorte do canto superior esquerdo (que fica do lado de fora) */}
+        <path d={contorno} fill="var(--surface-2)" fillOpacity="0.55" stroke="var(--border-strong)" strokeWidth="2" strokeLinejoin="round" />
         <text
           x={rotuloCorredor.x}
           y={rotuloCorredor.y}
@@ -68,23 +100,42 @@ export function Planta({
         >
           Corredor
         </text>
-        {/* abertura da entrada na parede da esquerda, vinda do corredor */}
-        <line x1={entrada.x} y1={entrada.y} x2={entrada.x} y2={entrada.y + entrada.altura} stroke="var(--surface-2)" strokeWidth="5" />
+        {/* porta na parede do recorte, abrindo para fora da sala */}
+        <line x1={porta.x} y1={porta.y} x2={porta.x} y2={porta.y + porta.altura} stroke="var(--surface)" strokeWidth="5" />
         <path
-          d={`M ${entrada.x} ${entrada.y} A ${entrada.altura} ${entrada.altura} 0 0 1 ${entrada.x + entrada.altura * 0.62} ${entrada.y + entrada.altura * 0.78}`}
+          d={`M ${porta.x} ${porta.y + porta.altura} A ${porta.altura} ${porta.altura} 0 0 1 ${porta.x - porta.altura * 0.62} ${porta.y + porta.altura * 0.78}`}
           fill="none"
           stroke="var(--accent)"
           strokeWidth="1.5"
           strokeDasharray="4 4"
           opacity="0.7"
         />
-        <line x1={entrada.x} y1={entrada.y} x2={entrada.x + entrada.altura * 0.62} y2={entrada.y + entrada.altura * 0.78} stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" />
-        <g transform={`translate(${entrada.x - 70} ${entrada.y + entrada.altura / 2})`}>
+        <line x1={porta.x} y1={porta.y} x2={porta.x - porta.altura * 0.62} y2={porta.y + porta.altura * 0.78} stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" />
+        <g transform={`translate(${recorte.x - 70} ${recorte.y + recorte.altura / 2})`}>
           <path d="M 0 0 h 46 m -10 -8 l 10 8 l -10 8" fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         </g>
-        <text x={entrada.x + 16} y={entrada.y + entrada.altura + 20} className="fill-[var(--accent)] text-[13px] font-semibold">
+        <text x={porta.x - 12} y={porta.y - 12} textAnchor="end" className="fill-[var(--accent)] text-[13px] font-semibold">
           Entrada
         </text>
+
+        {/* armários: só sinalização */}
+        <g aria-label="Armários">
+          <rect x={armarios.x} y={armarios.y} width={armarios.largura} height={armarios.altura} rx="8" fill="var(--surface)" stroke="var(--border-strong)" strokeWidth="1.5" strokeDasharray="6 4" />
+          {Array.from({ length: 3 }, (_, i) => (
+            <line
+              key={i}
+              x1={armarios.x + (armarios.largura / 4) * (i + 1)}
+              y1={armarios.y + 6}
+              x2={armarios.x + (armarios.largura / 4) * (i + 1)}
+              y2={armarios.y + armarios.altura - 6}
+              stroke="var(--border)"
+              strokeWidth="1"
+            />
+          ))}
+          <text x={armarios.x + armarios.largura / 2} y={armarios.y + armarios.altura / 2 + 4} textAnchor="middle" className="fill-[var(--muted)] text-[11px] font-medium" paintOrder="stroke" stroke="var(--surface)" strokeWidth="4">
+            Armários
+          </text>
+        </g>
 
         {/* mesa central de uso comum (almoço): só sinalização, não é reservável */}
         <g aria-label={`Mesa central, ${mesaCentral.lugares} lugares`}>
@@ -93,8 +144,9 @@ export function Planta({
             const posicao = lado === 0 ? i : i - cadeirasPorLado;
             const quantidadeNoLado = lado === 0 ? cadeirasPorLado : mesaCentral.lugares - cadeirasPorLado;
             const cx = mesaCentral.x + (mesaCentral.largura / (quantidadeNoLado + 1)) * (posicao + 1);
-            const cy = lado === 0 ? mesaCentral.y - 9 : mesaCentral.y + mesaCentral.altura + 9;
-            return <rect key={i} x={cx - 13} y={cy - 5} width="26" height="10" rx="5" fill="var(--surface)" stroke="var(--border-strong)" strokeWidth="1.2" />;
+            const { distancia, altura } = CADEIRA_MESA;
+            const y = lado === 0 ? mesaCentral.y - distancia - altura : mesaCentral.y + mesaCentral.altura + distancia;
+            return <rect key={i} x={cx - 13} y={y} width="26" height={altura} rx={altura / 2} fill="var(--surface)" stroke="var(--border-strong)" strokeWidth="1.2" />;
           })}
           <rect x={mesaCentral.x} y={mesaCentral.y} width={mesaCentral.largura} height={mesaCentral.altura} rx="14" fill="var(--surface)" stroke="var(--border-strong)" strokeWidth="1.5" strokeDasharray="6 4" />
           <text x={mesaCentral.x + mesaCentral.largura / 2} y={mesaCentral.y + mesaCentral.altura / 2 - 3} textAnchor="middle" className="fill-[var(--muted)] text-[13px] font-medium">
