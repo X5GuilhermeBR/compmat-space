@@ -13,7 +13,8 @@ import { ModalReserva, type InicioReserva } from "../components/ModalReserva";
 import { AvisoSituacao, NavegacaoTempo } from "../components/NavegacaoTempo";
 import { PainelBaia } from "../components/PainelBaia";
 import { Planta, type EstadoBaia } from "../components/Planta";
-import { Avatar, Botao, classeInput, cx, IconeBusca, IconeMais, IconeX, Logo, Spinner } from "../components/ui";
+import { Avatar, Botao, classeInput, cx, Dialogo, IconeBusca, IconeMais, IconeX, Logo, Spinner, useTelaEstreita } from "../components/ui";
+import { CarrosselBaias } from "../components/CarrosselBaias";
 import { CHAVES, useAgora, useOcupacao, useSair } from "../lib/consultas";
 import { relogioSimulado } from "../lib/relogio";
 
@@ -72,6 +73,8 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
   const [baiaAberta, setBaiaAberta] = useState<number | null>(null);
   const [reservando, setReservando] = useState<InicioReserva | null>(null);
   const [minhasAbertas, setMinhasAbertas] = useState(false);
+  const [plantaAberta, setPlantaAberta] = useState(false);
+  const telaEstreita = useTelaEstreita();
 
   useEffect(() => escreverUrl(selecao), [selecao]);
 
@@ -104,6 +107,19 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
 
   const ocupadas = [...estados.values()].filter((e) => e.ocupante).length;
   const minhaReserva = reservas.find((r) => r.emailDiscente === usuario.email && r.baia === minhaBaia && datasFuturas(r, SEMESTRE, hoje).length);
+
+  const planta = (
+    <Planta
+      estados={estados}
+      turno={atual.turno}
+      semExpediente={semExpediente}
+      chaveAnimacao={`${atual.data}-${atual.turno}`}
+      aoEscolher={(baia) => {
+        setPlantaAberta(false);
+        setBaiaAberta(baia);
+      }}
+    />
+  );
 
   const abrirReserva = (inicio: InicioReserva = {}) => {
     setBaiaAberta(null);
@@ -162,34 +178,41 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
           <section className="relative overflow-hidden rounded-3xl border border-borda bg-surface p-3 shadow-cartao sm:p-5">
-            <div className="overflow-x-auto">
-              <div className="min-w-[620px] sm:min-w-[560px]">
-                {ocupacao.isLoading ? (
-                  <EsqueletoPlanta />
-                ) : ocupacao.isError && !ocupacao.data ? (
-                  <div className="grid place-items-center text-center" style={{ aspectRatio: `${PLANTA.largura} / ${PLANTA.altura}` }}>
-                    <div>
-                      <p className="text-sm font-medium">Não foi possível carregar a ocupação.</p>
-                      <p className="mt-1 text-sm text-suave">{ocupacao.error.message}</p>
-                      <Botao className="mt-4" onClick={() => ocupacao.refetch()}>
-                        Tentar de novo
-                      </Botao>
-                    </div>
-                  </div>
-                ) : (
-                  <Planta
-                    estados={estados}
-                    turno={atual.turno}
-                    semExpediente={semExpediente}
-                    chaveAnimacao={`${atual.data}-${atual.turno}`}
-                    aoEscolher={setBaiaAberta}
-                  />
-                )}
+            {ocupacao.isLoading ? (
+              telaEstreita ? <EsqueletoCarrossel /> : <EsqueletoPlanta />
+            ) : ocupacao.isError && !ocupacao.data ? (
+              <div className="grid min-h-60 place-items-center text-center" style={telaEstreita ? undefined : { aspectRatio: `${PLANTA.largura} / ${PLANTA.altura}` }}>
+                <div>
+                  <p className="text-sm font-medium">Não foi possível carregar a ocupação.</p>
+                  <p className="mt-1 text-sm text-suave">{ocupacao.error.message}</p>
+                  <Botao className="mt-4" onClick={() => ocupacao.refetch()}>
+                    Tentar de novo
+                  </Botao>
+                </div>
               </div>
-            </div>
+            ) : telaEstreita ? (
+              <CarrosselBaias estados={estados} turno={atual.turno} semExpediente={semExpediente} chaveAnimacao={`${atual.data}-${atual.turno}`} aoEscolher={setBaiaAberta} />
+            ) : (
+              <div className="overflow-x-auto">
+                <div className="min-w-[560px]">{planta}</div>
+              </div>
+            )}
             <div className="mt-2 flex items-center justify-end gap-3 px-1 text-xs text-suave">
-              {ocupacao.dataUpdatedAt > 0 &&
-                `Atualizado às ${new Date(ocupacao.dataUpdatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`}
+              {telaEstreita && (
+                <button
+                  type="button"
+                  onClick={() => setPlantaAberta(true)}
+                  className="mr-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-borda px-2.5 py-1 font-medium text-texto transition hover:bg-surface-2"
+                >
+                  <IconePlanta className="size-3.5" />
+                  Ver planta da sala
+                </button>
+              )}
+              {ocupacao.dataUpdatedAt > 0 && (
+                <span className={cx(telaEstreita && "hidden min-[400px]:inline")}>
+                  {`Atualizado às ${new Date(ocupacao.dataUpdatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`}
+                </span>
+              )}
               <button
                 type="button"
                 onClick={() => ocupacao.refetch()}
@@ -261,6 +284,8 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
                 aoEscolher={(nome, turno) => {
                   setBusca(nome);
                   setSelecao({ data: atual.data, turno });
+                  // no telefone as baias ficam acima da lista: sobe até o carrossel
+                  if (telaEstreita) window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
               />
             </section>
@@ -293,6 +318,23 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
         </div>
       </main>
 
+      {telaEstreita && (
+        <Dialogo
+          aberto={plantaAberta}
+          aoFechar={() => setPlantaAberta(false)}
+          titulo="Planta da sala"
+          subtitulo={
+            <span className="inline-block first-letter:uppercase">
+              {formatarDataExtenso(atual.data)} · {TURNO_INFO[atual.turno].rotulo}
+            </span>
+          }
+        >
+          <p className="mb-3 text-xs text-suave">Arraste para o lado para ver a sala inteira. Toque numa baia para ver os detalhes.</p>
+          <div className="-mx-6 overflow-x-auto px-6 pb-2">
+            <div className="w-[640px]">{planta}</div>
+          </div>
+        </Dialogo>
+      )}
       <PainelBaia
         baia={baiaAberta}
         data={atual.data}
@@ -407,6 +449,25 @@ function IconeAtualizar({ className = "size-4" }: { className?: string }) {
       <path d="M20 11a8 8 0 1 0-2.3 5.7" />
       <path d="M20 4v7h-7" />
     </svg>
+  );
+}
+
+function IconePlanta({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 10h7v10M14 4v6h7" />
+    </svg>
+  );
+}
+
+function EsqueletoCarrossel() {
+  return (
+    <div className="grid grid-cols-2 gap-2.5 pt-11">
+      {Array.from({ length: 4 }, (_, i) => (
+        <div key={i} className="h-28 animate-pulse rounded-2xl bg-surface-2" style={{ animationDelay: `${i * 80}ms` }} />
+      ))}
+    </div>
   );
 }
 

@@ -1,0 +1,148 @@
+import { motion } from "framer-motion";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { NUMEROS_BAIAS } from "../config/planta";
+import { NIVEL_ROTULO, TURNOS, TURNO_INFO, type Turno } from "../domain/tipos";
+import type { EstadoBaia } from "./Planta";
+import { Avatar, cx, Segmentado } from "./ui";
+
+type Filtro = "todas" | "livres";
+
+/**
+ * Versão para telefone da planta: as baias em ordem, num carrossel de duas linhas
+ * que rola para o lado. Tocar numa baia abre o mesmo painel da planta.
+ */
+export function CarrosselBaias({
+  estados,
+  turno,
+  semExpediente,
+  aoEscolher,
+  chaveAnimacao,
+}: {
+  estados: Map<number, EstadoBaia>;
+  turno: Turno;
+  semExpediente?: string;
+  aoEscolher: (baia: number) => void;
+  chaveAnimacao: string;
+}) {
+  const [filtro, setFiltro] = useState<Filtro>("todas");
+  const trilho = useRef<HTMLDivElement>(null);
+
+  const livres = NUMEROS_BAIAS.filter((n) => !estados.get(n)?.ocupante).length;
+  const numeros = useMemo(
+    () => [...NUMEROS_BAIAS].sort((a, b) => a - b).filter((n) => filtro === "todas" || !estados.get(n)?.ocupante),
+    [estados, filtro],
+  );
+
+  // Ao buscar alguém (ou ao abrir), leva o carrossel até a baia encontrada ou até a sua.
+  const alvo = numeros.find((n) => estados.get(n)?.destacada) ?? numeros.find((n) => estados.get(n)?.minha);
+  useEffect(() => {
+    if (alvo === undefined) return;
+    const el = trilho.current?.querySelector<HTMLElement>(`[data-baia="${alvo}"]`);
+    if (el && trilho.current) trilho.current.scrollTo({ left: el.offsetLeft - 16, behavior: "smooth" });
+  }, [alvo]);
+
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3 px-1">
+        <p className="text-sm text-suave">
+          {semExpediente ? (
+            semExpediente
+          ) : (
+            <>
+              <span className="font-semibold tabular-nums text-texto">{livres}</span> {livres === 1 ? "baia livre" : "baias livres"} · {TURNO_INFO[turno].rotulo.toLowerCase()}
+            </>
+          )}
+        </p>
+        <Segmentado
+          id="filtro-carrossel"
+          className="shrink-0"
+          valor={filtro}
+          aoMudar={setFiltro}
+          opcoes={[
+            { valor: "todas", rotulo: "Todas" },
+            { valor: "livres", rotulo: "Livres" },
+          ]}
+        />
+      </div>
+
+      {numeros.length === 0 ? (
+        <p className="mt-3 rounded-2xl bg-surface-2 p-4 text-center text-sm text-suave">Nenhuma baia livre neste turno.</p>
+      ) : (
+        <div
+          ref={trilho}
+          role="list"
+          aria-label="Baias"
+          className="-mx-3 mt-3 grid snap-x snap-mandatory auto-cols-[minmax(8.5rem,44%)] grid-flow-col grid-rows-2 gap-2.5 overflow-x-auto scroll-px-4 px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {numeros.map((n, i) => (
+            <CartaoBaia key={n} numero={n} indice={i} estado={estados.get(n)} desligado={!!semExpediente} chaveAnimacao={chaveAnimacao} aoEscolher={() => aoEscolher(n)} />
+          ))}
+        </div>
+      )}
+      {numeros.length > 4 && <p className="mt-1 text-center text-[11px] text-suave">Arraste para o lado para ver mais baias</p>}
+    </div>
+  );
+}
+
+function CartaoBaia({
+  numero,
+  indice,
+  estado,
+  desligado,
+  chaveAnimacao,
+  aoEscolher,
+}: {
+  numero: number;
+  indice: number;
+  estado?: EstadoBaia;
+  desligado: boolean;
+  chaveAnimacao: string;
+  aoEscolher: () => void;
+}) {
+  const ocupante = estado?.ocupante;
+  const nivel = ocupante?.nivel;
+  return (
+    <motion.button
+      key={chaveAnimacao}
+      role="listitem"
+      type="button"
+      data-baia={numero}
+      onClick={aoEscolher}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: estado?.esmaecida || desligado ? 0.4 : 1, y: 0 }}
+      transition={{ delay: Math.min(indice, 10) * 0.02 }}
+      aria-label={`Baia ${numero}${ocupante ? `, ocupada por ${ocupante.nomeDiscente}` : ", livre"}`}
+      className={cx(
+        "flex h-28 snap-start flex-col justify-between rounded-2xl p-3 text-left transition active:scale-[0.98]",
+        nivel === "mestrado" && "border-2 border-mestrado bg-mestrado-suave",
+        nivel === "doutorado" && "border-2 border-doutorado bg-doutorado-suave",
+        !nivel && "border border-borda-forte bg-surface",
+        estado?.minha && "outline-2 outline-offset-2 outline-dashed outline-destaque",
+        estado?.destacada && "ring-4 ring-destaque/40",
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xl font-semibold tabular-nums tracking-tight">{numero}</span>
+        <span className="flex gap-1" aria-hidden>
+          {TURNOS.map((t) => (
+            <span key={t} className={cx("size-1.5 rounded-full", estado?.turnosDoDia[t] ? "bg-texto/60" : "bg-borda-forte/60")} />
+          ))}
+        </span>
+      </div>
+      {ocupante ? (
+        <div className="flex min-w-0 items-center gap-2">
+          <Avatar nome={ocupante.nomeDiscente} foto={ocupante.fotoDiscente} cor={ocupante.nivel} tamanho="sm" />
+          <div className="min-w-0">
+            <div className="truncate text-sm font-medium leading-tight">{ocupante.nomeDiscente.split(/\s+/)[0]}</div>
+            <div className={cx("text-[11px] leading-tight", nivel === "doutorado" ? "text-doutorado" : "text-mestrado")}>{NIVEL_ROTULO[ocupante.nivel]}</div>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <div className="text-sm font-medium text-suave">Livre</div>
+          <div className="text-[11px] text-destaque">{estado?.minha ? "Sua baia" : "Toque para reservar"}</div>
+        </div>
+      )}
+    </motion.button>
+  );
+}

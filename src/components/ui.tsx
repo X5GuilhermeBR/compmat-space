@@ -46,18 +46,24 @@ export function Spinner({ className }: { className?: string }) {
   return <span className={cx("inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent", className)} aria-hidden />;
 }
 
-export function useEhCelular() {
-  const consulta = "(max-width: 639px)";
-  const [celular, setCelular] = useState(() => typeof window !== "undefined" && window.matchMedia?.(consulta).matches);
+/** Acompanha uma media query (ex.: "(max-width: 767px)"). */
+export function useMidia(consulta: string) {
+  const [casa, setCasa] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.(consulta).matches);
   useEffect(() => {
     const mq = window.matchMedia?.(consulta);
     if (!mq) return;
-    const ouvir = () => setCelular(mq.matches);
+    const ouvir = () => setCasa(mq.matches);
+    ouvir();
     mq.addEventListener("change", ouvir);
     return () => mq.removeEventListener("change", ouvir);
-  }, []);
-  return celular;
+  }, [consulta]);
+  return casa;
 }
+
+export const useEhCelular = () => useMidia("(max-width: 639px)");
+
+/** Telefones: abaixo de 768px a planta vira botão e as baias aparecem em carrossel. */
+export const useTelaEstreita = () => useMidia("(max-width: 767px)");
 
 /** Diálogo central no desktop e bottom sheet no celular; `lado="direita"` vira painel lateral. */
 export function Dialogo({
