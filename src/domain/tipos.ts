@@ -57,6 +57,8 @@ export interface Reserva {
   orientador?: string;
   /** Só vem preenchido para o próprio discente ou para admin. */
   emailDiscente?: string;
+  /** Foto da conta Google do discente, quando houver. Não é gravada na reserva: vem do cadastro. */
+  fotoDiscente?: string;
   criadoPor?: string;
   turnos: Turno[];
   regra: Regra;
@@ -71,6 +73,8 @@ export interface Usuario {
   nome: string;
   habilitado: boolean;
   admin: boolean;
+  /** Foto da conta Google (endereço https), quando houver. */
+  foto?: string;
 }
 
 export interface Semestre {

@@ -19,6 +19,8 @@ export interface Repositorio {
   ocupacao(): Promise<Reserva[]>;
   /** Usuários liberados, para o admin escolher em "Reservar para". */
   usuariosHabilitados(): Promise<Usuario[]>;
+  /** Lista fechada de orientadores. Vazia quando a coordenação ainda não cadastrou nenhum (campo livre). */
+  orientadores(): Promise<string[]>;
   reservar(pedido: PedidoReserva): Promise<ResultadoReserva>;
   cancelar(id: string, datas?: DataISO[]): Promise<Reserva>;
 }

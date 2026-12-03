@@ -133,6 +133,13 @@ describe("AppsScriptRepositorio", () => {
     expect(corpoEnviado(1).acao).toBe("usuarios");
   });
 
+  it("asks for the advisors list", async () => {
+    const { repo, corpoEnviado } = montar([respostaJson({ ok: true, dados: ana }), respostaJson({ ok: true, dados: ["Prof. A", "Prof. B"] })]);
+    await repo.entrar(valido);
+    expect(await repo.orientadores()).toEqual(["Prof. A", "Prof. B"]);
+    expect(corpoEnviado(1)).toEqual({ acao: "orientadores", token: valido });
+  });
+
   it("sends the booking request and returns the server result", async () => {
     const pedido: PedidoReserva = {
       emailDiscente: ana.email,

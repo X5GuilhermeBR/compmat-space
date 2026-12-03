@@ -48,6 +48,7 @@ const CLIENT_ID = "cliente-teste.apps.googleusercontent.com";
 interface Claims {
   email: string;
   name?: string;
+  picture?: string;
   aud?: string;
   email_verified?: string;
   iss?: string;
@@ -136,9 +137,10 @@ const pedido = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe("apps-script/Code.gs", () => {
-  it("setup creates the four sheets with headers, config and holidays", () => {
+  it("setup creates the sheets with headers, config and holidays", () => {
     const { abas } = montar();
-    expect([...abas.keys()]).toEqual(["usuarios", "reservas", "config", "feriados"]);
+    expect([...abas.keys()]).toEqual(["usuarios", "reservas", "config", "feriados", "orientadores"]);
+    expect(abas.get("usuarios")!.linhas[0]).toContain("foto");
     expect(abas.get("reservas")!.linhas[0]).toContain("excecoes");
     expect(abas.get("config")!.objetos().find((c) => c.chave === "dominios")?.valor).toBe("gmail.com");
     expect(abas.get("feriados")!.objetos().map((f) => f.data)).toEqual(["2027-03-26", "2027-04-21", "2027-05-27"]);
@@ -294,10 +296,96 @@ describe("apps-script/Code.gs", () => {
     it("stores text with a leading apostrophe so the sheet never runs a formula", () => {
       const { chamar, usuario, abas } = montar();
       const t = usuario("ana.souza@gmail.com", "Ana Souza");
-      chamar("reservar", t, { pedido: pedido({ nomeDiscente: '=HYPERLINK("http://x")' }) });
+      chamar("reservar", t, { pedido: pedido({ orientador: '=HYPERLINK("http://x")' }) });
       const linha = abas.get("reservas")!.linhas[1];
-      expect(linha[3]).toBe(`'=HYPERLINK("http://x")`);
+      expect(linha[5]).toBe(`'=HYPERLINK("http://x")`);
       expect(linha[2]).toBe(1);
+    });
+
+    it("always takes the student's name from the registration, never from the request", () => {
+      const { chamar, usuario, abas } = montar();
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      const admin = usuario("coordenacao.ppg@gmail.com", "Coordenação", { admin: true });
+      usuario("bruno@gmail.com", "Bruno Lima");
+
+      const r = chamar("reservar", ana, { pedido: pedido({ nomeDiscente: "Outra Pessoa" }) });
+      expect(r.dados.reserva.nomeDiscente).toBe("Ana Souza");
+      chamar("reservar", admin, { pedido: pedido({ emailDiscente: "bruno@gmail.com", nomeDiscente: "Qualquer", baia: 2 }) });
+      expect(abas.get("reservas")!.objetos().map((l) => l.nome_discente)).toEqual(["Ana Souza", "Bruno Lima"]);
+    });
+
+    it("accepts a request without a name", () => {
+      const { chamar, usuario } = montar();
+      const t = usuario("ana.souza@gmail.com", "Ana Souza");
+      const { nomeDiscente: _semNome, ...semNome } = pedido();
+      expect(chamar("reservar", t, { pedido: semNome }).dados.reserva.nomeDiscente).toBe("Ana Souza");
+    });
+  });
+
+  describe("orientadores", () => {
+    it("returns the closed list sorted and refuses names outside it", () => {
+      const { chamar, usuario, abas } = montar();
+      const aba = abas.get("orientadores")!;
+      aba.appendRow(["Prof. Ricardo Alves"]);
+      aba.appendRow(["Prof.ª Helena Duarte"]);
+      const t = usuario("ana.souza@gmail.com", "Ana Souza");
+
+      expect(chamar("orientadores", t).dados).toEqual(["Prof. Ricardo Alves", "Prof.ª Helena Duarte"]);
+      expect(chamar("reservar", t, { pedido: pedido({ orientador: "Prof. Inventado" }) }).erro.codigo).toBe("dados-invalidos");
+      expect(chamar("reservar", t, { pedido: pedido({ orientador: "Prof.ª Helena Duarte" }) }).dados.reserva.orientador).toBe("Prof.ª Helena Duarte");
+    });
+
+    it("leaves the field free while the list is empty", () => {
+      const { chamar, usuario } = montar();
+      const t = usuario("ana.souza@gmail.com", "Ana Souza");
+      expect(chamar("orientadores", t).dados).toEqual([]);
+      expect(chamar("reservar", t, { pedido: pedido({ orientador: "Prof. Qualquer" }) }).ok).toBe(true);
+    });
+
+    it("requires an enabled user", () => {
+      const { chamar, usuario } = montar();
+      expect(chamar("orientadores", usuario("p@gmail.com", "P", { habilitado: false })).erro.codigo).toBe("nao-habilitado");
+    });
+  });
+
+  describe("foto", () => {
+    it("saves the Google photo on login and refreshes it on the next one", () => {
+      const { chamar, tokens, abas } = montar();
+      tokens.set("t", { email: "ana.souza@gmail.com", name: "Ana Souza", picture: "https://lh3.googleusercontent.com/a/1" });
+      expect(chamar("eu", "t").dados.foto).toBe("https://lh3.googleusercontent.com/a/1");
+      tokens.set("t2", { email: "ana.souza@gmail.com", name: "Ana Souza", picture: "https://lh3.googleusercontent.com/a/2" });
+      chamar("eu", "t2");
+      expect(abas.get("usuarios")!.objetos()[0].foto).toBe("https://lh3.googleusercontent.com/a/2");
+    });
+
+    it("adds the foto column to sheets created before it existed", () => {
+      const { chamar, tokens, abas } = montar();
+      const aba = abas.get("usuarios")!;
+      aba.linhas = [["email", "nome_google", "habilitado", "admin", "criado_em", "ultimo_acesso"]];
+      tokens.set("t", { email: "ana.souza@gmail.com", name: "Ana Souza", picture: "https://lh3.googleusercontent.com/a/1" });
+      chamar("eu", "t");
+      expect(aba.linhas[0]).toContain("foto");
+      expect(aba.objetos()[0].foto).toBe("https://lh3.googleusercontent.com/a/1");
+    });
+
+    it("shows other students' photos without their e-mails", () => {
+      const { chamar, tokens, usuario, abas } = montar();
+      tokens.set("ana", { email: "ana.souza@gmail.com", name: "Ana Souza", picture: "https://lh3.googleusercontent.com/a/ana" });
+      chamar("eu", "ana");
+      abas.get("usuarios")!.linhas[1][2] = "sim"; // a coordenação libera a Ana na planilha
+      const julia = usuario("julia.campos@gmail.com", "Julia Campos");
+
+      expect(chamar("reservar", "ana", { pedido: pedido() }).dados.reserva.fotoDiscente).toBe("https://lh3.googleusercontent.com/a/ana");
+      const [vista] = chamar("ocupacao", julia).dados;
+      expect(vista.fotoDiscente).toBe("https://lh3.googleusercontent.com/a/ana");
+      expect(vista.emailDiscente).toBeUndefined();
+    });
+
+    it("ignores anything in the foto column that is not an https address", () => {
+      const { chamar, usuario, abas } = montar();
+      const t = usuario("ana.souza@gmail.com", "Ana Souza");
+      abas.get("usuarios")!.linhas[1][6] = "javascript:alert(1)";
+      expect(chamar("eu", t).dados.foto).toBeUndefined();
     });
   });
 

@@ -1,13 +1,13 @@
 /**
  * Mapa de Baias · API em Google Apps Script sobre a Google Planilha.
  *
- * Abas: `usuarios`, `reservas`, `config` e `feriados` (crie-as rodando `setup()` uma vez).
+ * Abas: `usuarios`, `reservas`, `config`, `feriados` e `orientadores` (crie as que faltam rodando `setup()`).
  * Publicação: Implantar → Nova implantação → App da Web, executar como "Eu", acesso "Qualquer pessoa".
  * Propriedade do script obrigatória: GOOGLE_CLIENT_ID (o mesmo VITE_GOOGLE_CLIENT_ID da página).
  * Opcional: PLANILHA_ID, quando o script não estiver vinculado à planilha.
  *
  * Toda chamada é um POST com `Content-Type: text/plain` e corpo JSON:
- *   { "acao": "eu" | "ocupacao" | "usuarios" | "reservar" | "cancelar", "token": "<ID token do Google>", ... }
+ *   { "acao": "eu" | "ocupacao" | "usuarios" | "orientadores" | "reservar" | "cancelar", "token": "<ID token do Google>", ... }
  * Resposta: { "ok": true, "dados": ... } ou { "ok": false, "erro": { "codigo", "mensagem", "conflitos"? } }.
  *
  * As regras replicam src/domain/regras.ts, src/domain/reservas.ts e src/domain/calendario.ts.
@@ -26,7 +26,7 @@ var MODOS = ["unico", "avulsas", "periodo", "semana", "intervalo"];
 var TOTAL_BAIAS = 21;
 
 var COLUNAS = {
-  usuarios: ["email", "nome_google", "habilitado", "admin", "criado_em", "ultimo_acesso"],
+  usuarios: ["email", "nome_google", "habilitado", "admin", "criado_em", "ultimo_acesso", "foto"],
   reservas: [
     "id",
     "semestre",
@@ -50,6 +50,7 @@ var COLUNAS = {
   ],
   config: ["chave", "valor", "descricao"],
   feriados: ["data", "descricao"],
+  orientadores: ["nome"],
 };
 
 /** Valores usados quando a aba `config` não informa a chave. */
@@ -125,7 +126,7 @@ function doPost(e) {
 
 function executar(corpo) {
   var acao = corpo.acao;
-  var acoes = { eu: acaoEu, ocupacao: acaoOcupacao, usuarios: acaoUsuarios, reservar: acaoReservar, cancelar: acaoCancelar };
+  var acoes = { eu: acaoEu, ocupacao: acaoOcupacao, usuarios: acaoUsuarios, orientadores: acaoOrientadores, reservar: acaoReservar, cancelar: acaoCancelar };
   if (!acoes[acao]) throw erro("dados-invalidos", "Ação desconhecida.");
   var config = lerConfig();
   var identidade = validarToken(corpo.token, config);
@@ -176,7 +177,7 @@ function validarToken(token, config) {
   if (config.dominios.indexOf(dominio) < 0) {
     throw erro("sem-permissao", "Use uma conta " + config.dominios.map(function (d) { return "@" + d; }).join(" ou ") + ".");
   }
-  return { email: email, nome: String(claims.name || email.split("@")[0]) };
+  return { email: email, nome: String(claims.name || email.split("@")[0]), foto: String(claims.picture || "") };
 }
 
 function hashHex(texto) {
@@ -193,28 +194,67 @@ function hashHex(texto) {
 // Ações
 // ---------------------------------------------------------------------------------------------
 
-/** Perfil do usuário logado. No primeiro acesso, cria o usuário com habilitado = não. */
+/**
+ * Perfil do usuário logado. No primeiro acesso, cria o usuário com habilitado = não.
+ * A cada login atualiza `ultimo_acesso` e a `foto` do Google (o endereço da foto muda com o tempo).
+ */
 function acaoEu(_corpo, id) {
   return comTrava(function () {
+    garantirColuna("usuarios", "foto");
     var tabela = lerTabela("usuarios");
     var linha = encontrarLinha(tabela, "email", id.email);
     var instante = new Date().toISOString();
     if (!linha) {
-      anexarLinha("usuarios", { email: id.email, nome_google: id.nome, habilitado: "não", admin: "não", criado_em: instante, ultimo_acesso: instante });
-      return { email: id.email, nome: id.nome, habilitado: false, admin: false };
+      anexarLinha("usuarios", { email: id.email, nome_google: id.nome, habilitado: "não", admin: "não", criado_em: instante, ultimo_acesso: instante, foto: id.foto });
+      return comFoto({ email: id.email, nome: id.nome, habilitado: false, admin: false }, id.foto);
     }
     linha.valores.ultimo_acesso = instante;
+    if (id.foto) linha.valores.foto = id.foto;
     gravarLinha("usuarios", tabela, linha);
     return paraUsuario(linha.valores);
   });
 }
 
+function comFoto(usuario, foto) {
+  if (foto) usuario.foto = foto;
+  return usuario;
+}
+
 function acaoOcupacao(_corpo, id, config) {
   var autor = exigirHabilitado(id);
-  var reservas = lerReservas(config).filter(function (r) {
-    return r.status === "ativa";
+  var fotos = {};
+  lerUsuarios().forEach(function (u) {
+    if (u.foto) fotos[u.email] = u.foto;
   });
+  var reservas = lerReservas(config)
+    .filter(function (r) {
+      return r.status === "ativa";
+    })
+    .map(function (r) {
+      return comFotoDiscente(r, fotos[r.emailDiscente]);
+    });
   return filtrarPrivacidade(reservas, autor);
+}
+
+function comFotoDiscente(reserva, foto) {
+  if (foto) reserva.fotoDiscente = foto;
+  return reserva;
+}
+
+/** Lista fechada de orientadores (aba `orientadores`). Vazia = campo livre. */
+function acaoOrientadores(_corpo, id) {
+  exigirHabilitado(id);
+  return lerOrientadores();
+}
+
+function lerOrientadores() {
+  if (!planilha().getSheetByName("orientadores")) return [];
+  var nomes = lerTabela("orientadores").linhas.map(function (l) {
+    return String(l.valores.nome || "").trim();
+  });
+  return unicas(nomes.filter(Boolean)).sort(function (a, b) {
+    return a.localeCompare(b);
+  });
 }
 
 function acaoUsuarios(_corpo, id) {
@@ -235,6 +275,15 @@ function acaoReservar(corpo, id, config) {
     var autor = exigirHabilitado(id);
     var usuarios = lerUsuarios();
     var reservas = lerReservas(config);
+    // O nome vem sempre do cadastro (aba usuarios), nunca do que a página mandou: ninguém se passa por outra pessoa.
+    var discente = usuarios.filter(function (u) {
+      return u.email === pedido.emailDiscente;
+    })[0];
+    if (discente) pedido.nomeDiscente = discente.nome;
+    var orientadores = lerOrientadores();
+    if (pedido.orientador && orientadores.length && orientadores.indexOf(pedido.orientador.trim()) < 0) {
+      throw erro("dados-invalidos", "Escolha o orientador na lista.");
+    }
     var plano = planejarReserva(pedido, { autor: autor, usuarios: usuarios, reservas: reservas, semestre: config.semestre, hoje: hojeNaSala() });
 
     var instante = new Date().toISOString();
@@ -255,7 +304,7 @@ function acaoReservar(corpo, id, config) {
       atualizadoEm: instante,
     };
     anexarLinha("reservas", deReserva(reserva));
-    return { reserva: reserva, ocupadas: plano.ocupadas };
+    return { reserva: comFotoDiscente(reserva, discente && discente.foto), ocupadas: plano.ocupadas };
   });
 }
 
@@ -313,7 +362,7 @@ function validarPedido(p) {
   };
   if (!p || typeof p !== "object") throw invalido("Pedido de reserva ausente.");
   if (typeof p.emailDiscente !== "string" || !p.emailDiscente) throw invalido("Informe o discente.");
-  if (typeof p.nomeDiscente !== "string") throw invalido("Informe o nome do discente.");
+  if (p.nomeDiscente !== undefined && typeof p.nomeDiscente !== "string") throw invalido("Nome do discente inválido.");
   if (p.orientador !== undefined && p.orientador !== null && typeof p.orientador !== "string") throw invalido("Orientador inválido.");
   if (typeof p.baia !== "number") throw invalido("Baia inexistente.");
   if (!Array.isArray(p.turnos) || !p.turnos.every(function (t) { return TURNOS.indexOf(t) >= 0; })) throw invalido("Turno inválido.");
@@ -344,7 +393,7 @@ function validarPedido(p) {
 
   return {
     emailDiscente: p.emailDiscente.trim().toLowerCase(),
-    nomeDiscente: p.nomeDiscente,
+    nomeDiscente: p.nomeDiscente || "",
     nivel: p.nivel,
     orientador: p.orientador || undefined,
     baia: p.baia,
@@ -619,6 +668,13 @@ function anexarLinha(nome, valores) {
   tabela.sheet.appendRow(montarLinha(tabela.cabecalho, valores));
 }
 
+/** Cria a coluna no fim do cabeçalho se ela ainda não existir (planilhas criadas antes dela). */
+function garantirColuna(nome, coluna) {
+  var tabela = lerTabela(nome);
+  if (tabela.cabecalho.indexOf(coluna) >= 0) return;
+  tabela.sheet.getRange(1, tabela.cabecalho.length + 1, 1, 1).setValues([[coluna]]);
+}
+
 function gravarLinha(_nome, tabela, linha) {
   tabela.sheet.getRange(linha.numero, 1, 1, tabela.cabecalho.length).setValues([montarLinha(tabela.cabecalho, linha.valores)]);
 }
@@ -651,12 +707,15 @@ function listaDatas(v) {
 }
 
 function paraUsuario(v) {
-  return {
-    email: String(v.email).toLowerCase(),
-    nome: v.nome_google || String(v.email).split("@")[0],
-    habilitado: simNao(v.habilitado),
-    admin: simNao(v.admin),
-  };
+  return comFoto(
+    {
+      email: String(v.email).toLowerCase(),
+      nome: v.nome_google || String(v.email).split("@")[0],
+      habilitado: simNao(v.habilitado),
+      admin: simNao(v.admin),
+    },
+    /^https:\/\//.test(v.foto || "") ? v.foto : "",
+  );
 }
 
 function lerUsuarios() {

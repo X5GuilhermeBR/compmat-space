@@ -170,6 +170,10 @@ export class AppsScriptRepositorio implements Repositorio {
     return this.chamar<Usuario[]>("usuarios");
   }
 
+  orientadores(): Promise<string[]> {
+    return this.chamar<string[]>("orientadores");
+  }
+
   reservar(pedido: PedidoReserva): Promise<ResultadoReserva> {
     return this.chamar<ResultadoReserva>("reservar", { pedido });
   }

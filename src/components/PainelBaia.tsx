@@ -112,7 +112,7 @@ function CartaoTurno({
       {ocupante ? (
         <div className="mt-3">
           <div className="flex items-center gap-3">
-            <Avatar nome={ocupante.nomeDiscente} cor={ocupante.nivel} />
+            <Avatar nome={ocupante.nomeDiscente} foto={ocupante.fotoDiscente} cor={ocupante.nivel} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 truncate text-sm font-medium">
                 {ocupante.nomeDiscente}

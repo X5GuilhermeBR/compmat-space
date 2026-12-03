@@ -12,6 +12,7 @@ export const CHAVES = {
   sessao: ["sessao"] as const,
   ocupacao: ["ocupacao", SEMESTRE.id] as const,
   usuarios: ["usuarios"] as const,
+  orientadores: ["orientadores"] as const,
 };
 
 export function useSessao() {
@@ -63,6 +64,10 @@ export function useOcupacao() {
 
 export function useUsuariosHabilitados(ativo: boolean) {
   return useQuery({ queryKey: CHAVES.usuarios, queryFn: () => repositorio.usuariosHabilitados(), enabled: ativo, staleTime: 60_000 });
+}
+
+export function useOrientadores(ativo: boolean) {
+  return useQuery({ queryKey: CHAVES.orientadores, queryFn: () => repositorio.orientadores(), enabled: ativo, staleTime: 10 * 60_000 });
 }
 
 export function useReservar() {

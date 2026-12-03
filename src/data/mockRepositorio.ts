@@ -3,7 +3,7 @@ import { momentoNaSala } from "../domain/datas";
 import { cancelarReserva, ErroRegra, filtrarPrivacidade, planejarReserva, type PedidoReserva } from "../domain/regras";
 import type { Reserva, Usuario } from "../domain/tipos";
 import { agora } from "../lib/relogio";
-import { dadosIniciais } from "./mock";
+import { dadosIniciais, ORIENTADORES } from "./mock";
 import type { Repositorio, ResultadoReserva } from "./repositorio";
 
 interface Banco {
@@ -93,7 +93,10 @@ export class MockRepositorio implements Repositorio {
 
   async ocupacao() {
     await esperar(this.latenciaMs);
-    const ativas = this.banco.reservas.filter((r) => r.status === "ativa");
+    const fotos = new Map(this.banco.usuarios.filter((u) => u.foto).map((u) => [u.email, u.foto]));
+    const ativas = this.banco.reservas
+      .filter((r) => r.status === "ativa")
+      .map((r) => (fotos.has(r.emailDiscente ?? "") ? { ...r, fotoDiscente: fotos.get(r.emailDiscente ?? "") } : r));
     return filtrarPrivacidade(ativas, this.autor());
   }
 
@@ -103,9 +106,21 @@ export class MockRepositorio implements Repositorio {
     return this.banco.usuarios.filter((u) => u.habilitado).sort((a, b) => a.nome.localeCompare(b.nome));
   }
 
-  async reservar(pedido: PedidoReserva): Promise<ResultadoReserva> {
+  async orientadores() {
+    await esperar(this.latenciaMs / 2);
+    this.autor();
+    return [...ORIENTADORES].sort((a, b) => a.localeCompare(b));
+  }
+
+  async reservar(recebido: PedidoReserva): Promise<ResultadoReserva> {
     await esperar(this.latenciaMs);
     const autor = this.autor();
+    // Como no Apps Script: o nome vem do cadastro, não do que a página mandou.
+    const discente = this.banco.usuarios.find((u) => u.email === recebido.emailDiscente);
+    const pedido = discente ? { ...recebido, nomeDiscente: discente.nome } : recebido;
+    if (pedido.orientador?.trim() && !ORIENTADORES.includes(pedido.orientador.trim())) {
+      throw new ErroRegra("dados-invalidos", "Escolha o orientador na lista.");
+    }
     const plano = planejarReserva(pedido, {
       autor,
       usuarios: this.banco.usuarios,

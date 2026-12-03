@@ -6,9 +6,9 @@ import { formatarDataCurta, diaSemana } from "../domain/datas";
 import { ErroRegra, planejarReserva, type PedidoReserva, type PlanoReserva } from "../domain/regras";
 import { baiaDoDiscente, conflitos, descreverRegra, descreverTurnos, expandirRegra } from "../domain/reservas";
 import { MODO_ROTULO, NIVEL_ROTULO, TURNOS, TURNO_INFO, type DataISO, type DiaSemana, type ModoRegra, type Nivel, type Regra, type Reserva, type Turno, type Usuario } from "../domain/tipos";
-import { useReservar, useUsuariosHabilitados } from "../lib/consultas";
+import { useOrientadores, useReservar, useUsuariosHabilitados } from "../lib/consultas";
 import { CalendarioSemestre } from "./CalendarioSemestre";
-import { Botao, Campo, classeInput, cx, Dialogo, IconeCheck, Segmentado, useToast } from "./ui";
+import { Avatar, Botao, Campo, classeInput, cx, Dialogo, IconeCheck, Segmentado, useToast } from "./ui";
 
 export interface InicioReserva {
   baia?: number;
@@ -40,12 +40,16 @@ export function ModalReserva({
   const toast = useToast();
   const reservar = useReservar();
   const habilitados = useUsuariosHabilitados(usuario.admin);
+  const orientadores = useOrientadores(aberto);
+  const listaOrientadores = orientadores.data ?? [];
   const primeiroDia = hoje > SEMESTRE.inicio ? hoje : SEMESTRE.inicio;
 
   const [passo, setPasso] = useState(0);
   const [direcao, setDirecao] = useState(1);
   const [email, setEmail] = useState(usuario.email);
+  /** Nome e foto do cadastro: a pessoa não edita o próprio nome, para ninguém se passar por outra. */
   const [nome, setNome] = useState("");
+  const [foto, setFoto] = useState<string | undefined>(undefined);
   const [nivel, setNivel] = useState<Nivel | null>(null);
   const [orientador, setOrientador] = useState("");
   const [baia, setBaia] = useState<number | null>(null);
@@ -60,10 +64,11 @@ export function ModalReserva({
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
   const [buscaPessoa, setBuscaPessoa] = useState("");
 
-  const preencherDiscente = (alvo: string, nomePadrao: string) => {
+  const preencherDiscente = (alvo: string, nomeCadastro: string, fotoCadastro?: string) => {
     const ultima = [...reservas].reverse().find((r) => r.emailDiscente === alvo);
     setEmail(alvo);
-    setNome(ultima?.nomeDiscente ?? nomePadrao);
+    setNome(nomeCadastro);
+    setFoto(fotoCadastro);
     setNivel(ultima?.nivel ?? null);
     setOrientador(ultima?.orientador ?? "");
     const travada = baiaDoDiscente(reservas, alvo, SEMESTRE, hoje);
@@ -75,7 +80,7 @@ export function ModalReserva({
     setPasso(0);
     setErroEnvio(null);
     setBuscaPessoa("");
-    preencherDiscente(usuario.email, usuario.nome);
+    preencherDiscente(usuario.email, usuario.nome, usuario.foto);
     setBaia(baiaDoDiscente(reservas, usuario.email, SEMESTRE, hoje) ?? inicio.baia ?? null);
     setTurnos(inicio.turno ? [inicio.turno] : []);
     const base = inicio.data && inicio.data >= primeiroDia ? inicio.data : primeiroDia;
@@ -108,8 +113,10 @@ export function ModalReserva({
 
   const datas = useMemo(() => expandirRegra(regra, SEMESTRE).filter((d) => d >= hoje), [regra, hoje]);
 
+  // Com lista fechada, um orientador antigo digitado à mão (fora da lista) não vai junto.
+  const orientadorValido = listaOrientadores.length && !listaOrientadores.includes(orientador) ? undefined : orientador || undefined;
   const pedido: PedidoReserva | null =
-    baia && nivel ? { emailDiscente: email, nomeDiscente: nome, nivel, orientador, baia, turnos, regra, aceitarParcial: true } : null;
+    baia && nivel ? { emailDiscente: email, nomeDiscente: nome, nivel, orientador: orientadorValido, baia, turnos, regra, aceitarParcial: true } : null;
 
   const resultado = useMemo((): { plano?: PlanoReserva; erro?: string } => {
     if (!pedido || passo < 2) return {};
@@ -212,7 +219,7 @@ export function ModalReserva({
                       <button
                         key={u.email}
                         type="button"
-                        onClick={() => preencherDiscente(u.email, u.nome)}
+                        onClick={() => preencherDiscente(u.email, u.nome, u.foto)}
                         className={cx(
                           "flex w-full cursor-pointer items-center justify-between gap-3 border-b border-borda px-3 py-2 text-left text-sm last:border-0 transition",
                           u.email === email ? "bg-destaque-suave" : "hover:bg-surface-2",
@@ -228,8 +235,15 @@ export function ModalReserva({
                   </div>
                 </Campo>
               )}
-              <Campo rotulo="Nome do discente">
-                <input className={classeInput} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Quem vai usar a baia" autoFocus={!usuario.admin} />
+              <Campo rotulo={email === usuario.email ? "Reservando como" : "Reservando para"} dica="O nome vem da conta Google cadastrada e não pode ser alterado aqui.">
+                <div className="flex items-center gap-3 rounded-xl border border-borda bg-surface-2/60 px-3 py-2.5">
+                  <Avatar nome={nome || email} foto={foto} cor={nivel ?? "destaque"} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">{nome}</span>
+                    <span className="block truncate text-xs text-suave">{email}</span>
+                  </span>
+                  {email === usuario.email && <span className="ml-auto rounded-full bg-destaque px-1.5 py-0.5 text-[10px] font-semibold text-white">Você</span>}
+                </div>
               </Campo>
               <Campo rotulo="Nível">
                 <Segmentado
@@ -248,7 +262,20 @@ export function ModalReserva({
                 />
               </Campo>
               <Campo rotulo="Orientador(a)" opcional>
-                <input className={classeInput} value={orientador} onChange={(e) => setOrientador(e.target.value)} placeholder="Ex.: Prof.ª Helena Duarte" />
+                {listaOrientadores.length > 0 ? (
+                  <select className={cx(classeInput, "cursor-pointer appearance-auto")} value={listaOrientadores.includes(orientador) ? orientador : ""} onChange={(e) => setOrientador(e.target.value)}>
+                    <option value="">Não informar</option>
+                    {listaOrientadores.map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
+                ) : orientadores.isLoading ? (
+                  <div className={cx(classeInput, "flex items-center text-suave")}>Carregando…</div>
+                ) : (
+                  <input className={classeInput} value={orientador} onChange={(e) => setOrientador(e.target.value)} placeholder="Ex.: Prof.ª Helena Duarte" />
+                )}
               </Campo>
             </>
           )}

@@ -250,7 +250,20 @@ export function Campo({ rotulo, dica, erro, children, opcional }: { rotulo: stri
 export const classeInput =
   "h-11 w-full rounded-xl border border-borda bg-surface px-3.5 text-sm outline-none transition placeholder:text-suave/70 focus:border-destaque focus:ring-4 focus:ring-destaque/15";
 
-export function Avatar({ nome, cor = "destaque", tamanho = "md" }: { nome: string; cor?: "destaque" | "mestrado" | "doutorado"; tamanho?: "sm" | "md" | "lg" }) {
+/** Foto da conta Google quando houver (e carregar); senão, as iniciais na cor do nível. */
+export function Avatar({
+  nome,
+  foto,
+  cor = "destaque",
+  tamanho = "md",
+}: {
+  nome: string;
+  foto?: string;
+  cor?: "destaque" | "mestrado" | "doutorado";
+  tamanho?: "sm" | "md" | "lg";
+}) {
+  const [falhou, setFalhou] = useState(false);
+  useEffect(() => setFalhou(false), [foto]);
   const iniciais = nome
     .split(/\s+/)
     .filter((p) => !/^(da|de|do|das|dos|e)$/i.test(p))
@@ -263,6 +276,18 @@ export function Avatar({ nome, cor = "destaque", tamanho = "md" }: { nome: strin
     doutorado: "bg-doutorado-suave text-doutorado",
   };
   const tamanhos = { sm: "size-7 text-[11px]", md: "size-9 text-xs", lg: "size-12 text-sm" };
+  const aneis = { destaque: "ring-destaque/40", mestrado: "ring-mestrado", doutorado: "ring-doutorado" };
+  if (foto && !falhou) {
+    return (
+      <img
+        src={foto}
+        alt=""
+        referrerPolicy="no-referrer"
+        onError={() => setFalhou(true)}
+        className={cx("shrink-0 rounded-full object-cover ring-2", aneis[cor], tamanhos[tamanho])}
+      />
+    );
+  }
   return <span className={cx("grid shrink-0 place-items-center rounded-full font-semibold", cores[cor], tamanhos[tamanho])}>{texto}</span>;
 }
 

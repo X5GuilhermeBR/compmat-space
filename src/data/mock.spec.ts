@@ -67,3 +67,26 @@ describe("MockRepositorio", () => {
     expect((await outra.ocupacao()).some((r) => r.baia === 21 && r.emailDiscente === "julia.campos@gmail.com")).toBe(true);
   });
 });
+
+describe("MockRepositorio rules shared with the Apps Script", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("takes the name from the registration and only accepts listed advisors", async () => {
+    const repo = new MockRepositorio(0);
+    await repo.entrar("julia.campos@gmail.com");
+    const pedido = {
+      emailDiscente: "julia.campos@gmail.com",
+      nomeDiscente: "Outra Pessoa",
+      nivel: "mestrado" as const,
+      baia: 21,
+      turnos: ["noite" as const],
+      regra: { modo: "unico" as const, data: "2027-07-30" },
+      aceitarParcial: false,
+    };
+    await expect(repo.reservar({ ...pedido, orientador: "Prof. Inventado" })).rejects.toMatchObject({ codigo: "dados-invalidos" });
+    const [primeiro] = await repo.orientadores();
+    const { reserva } = await repo.reservar({ ...pedido, orientador: primeiro });
+    expect(reserva.nomeDiscente).toBe("Júlia Campos");
+    expect(reserva.orientador).toBe(primeiro);
+  });
+});

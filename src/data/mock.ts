@@ -2,7 +2,7 @@ import type { Nivel, Regra, Reserva, Turno, Usuario } from "../domain/tipos";
 
 /** Pessoas e reservas fictícias de 2027/1 para a demonstração. */
 
-const ORIENTADORES = [
+export const ORIENTADORES = [
   "Prof.ª Helena Duarte",
   "Prof. Ricardo Alves",
   "Prof.ª Marina Costa",

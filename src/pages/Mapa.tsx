@@ -2,10 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NOME_SALA, SEMESTRE } from "../config/app";
-import { NUMEROS_BAIAS, TOTAL_BAIAS } from "../config/planta";
+import { NUMEROS_BAIAS, PLANTA, TOTAL_BAIAS } from "../config/planta";
 import { mockRepositorio, modoDemonstracao } from "../data";
 import { ehDiaLetivo, feriadoEm, type Momento } from "../domain/calendario";
-import { diaSemana, formatarData, formatarDataExtenso, formatarHora } from "../domain/datas";
+import { diaSemana, formatarData, formatarDataCurta, formatarDataExtenso, formatarHora } from "../domain/datas";
 import { baiaDoDiscente, datasFuturas, descreverRegra, descreverTurnos, ocupacaoEm } from "../domain/reservas";
 import { TURNOS, TURNO_INFO, type DataISO, type Reserva, type Turno, type Usuario } from "../domain/tipos";
 import { MinhasReservas } from "../components/MinhasReservas";
@@ -167,7 +167,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
                 {ocupacao.isLoading ? (
                   <EsqueletoPlanta />
                 ) : ocupacao.isError && !ocupacao.data ? (
-                  <div className="grid aspect-[940/760] place-items-center text-center">
+                  <div className="grid place-items-center text-center" style={{ aspectRatio: `${PLANTA.largura} / ${PLANTA.altura}` }}>
                     <div>
                       <p className="text-sm font-medium">Não foi possível carregar a ocupação.</p>
                       <p className="mt-1 text-sm text-suave">{ocupacao.error.message}</p>
@@ -242,6 +242,19 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
                   </motion.p>
                 )}
               </AnimatePresence>
+
+              <QuemEstaAqui
+                data={atual.data}
+                hoje={hoje}
+                turnoSelecionado={atual.turno}
+                diaLetivo={diaLetivo}
+                reservas={reservas}
+                usuario={usuario}
+                aoEscolher={(nome, turno) => {
+                  setBusca(nome);
+                  setSelecao({ data: atual.data, turno });
+                }}
+              />
             </section>
 
             {minhaReserva ? (
@@ -304,6 +317,82 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
   );
 }
 
+/** Todos que têm reserva no dia selecionado, por turno. Tocar num nome destaca a baia na planta. */
+function QuemEstaAqui({
+  data,
+  hoje,
+  turnoSelecionado,
+  diaLetivo,
+  reservas,
+  usuario,
+  aoEscolher,
+}: {
+  data: DataISO;
+  hoje: DataISO;
+  turnoSelecionado: Turno;
+  diaLetivo: boolean;
+  reservas: Reserva[];
+  usuario: Usuario;
+  aoEscolher: (nome: string, turno: Turno) => void;
+}) {
+  const grupos = useMemo(
+    () =>
+      TURNOS.map((turno) => ({
+        turno,
+        pessoas: diaLetivo ? [...ocupacaoEm(reservas, SEMESTRE, data, turno).values()].sort((a, b) => a.baia - b.baia) : [],
+      })),
+    [reservas, data, diaLetivo],
+  );
+  const total = new Set(grupos.flatMap((g) => g.pessoas.map((r) => r.emailDiscente ?? r.nomeDiscente))).size;
+  const titulo = data === hoje ? "Quem está aqui hoje" : `Quem vem em ${formatarDataCurta(data)}`;
+
+  return (
+    <div className="mt-5 border-t border-borda pt-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-xs font-medium uppercase tracking-wide text-suave">{titulo}</span>
+        {total > 0 && (
+          <span className="text-xs tabular-nums text-suave">
+            {total} {total === 1 ? "pessoa" : "pessoas"}
+          </span>
+        )}
+      </div>
+      {total === 0 ? (
+        <p className="mt-2 text-sm text-suave">{diaLetivo ? "Ninguém reservou neste dia." : "Sem expediente neste dia."}</p>
+      ) : (
+        <div className="mt-2 max-h-80 space-y-3 overflow-y-auto pr-1">
+          {grupos
+            .filter((g) => g.pessoas.length)
+            .map((g) => (
+              <div key={g.turno}>
+                <div className={cx("mb-1 text-[11px] font-medium", g.turno === turnoSelecionado ? "text-destaque" : "text-suave")}>
+                  {TURNO_INFO[g.turno].rotulo} · {TURNO_INFO[g.turno].horario}
+                </div>
+                <ul className="space-y-0.5">
+                  {g.pessoas.map((r) => (
+                    <li key={r.id}>
+                      <button
+                        type="button"
+                        onClick={() => aoEscolher(r.nomeDiscente, g.turno)}
+                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition hover:bg-surface-2"
+                      >
+                        <Avatar nome={r.nomeDiscente} foto={r.fotoDiscente} cor={r.nivel} tamanho="sm" />
+                        <span className="min-w-0 flex-1 truncate text-sm">
+                          {r.nomeDiscente}
+                          {r.emailDiscente === usuario.email && <span className="ml-1.5 text-xs text-destaque">(você)</span>}
+                        </span>
+                        <span className="shrink-0 rounded-md bg-surface-2 px-1.5 py-0.5 text-xs tabular-nums text-suave">Baia {r.baia}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ItemLegenda({ cor, texto }: { cor: string; texto: string }) {
   return (
     <li className="flex items-center gap-2.5">
@@ -315,7 +404,7 @@ function ItemLegenda({ cor, texto }: { cor: string; texto: string }) {
 
 function EsqueletoPlanta() {
   return (
-    <div className="relative aspect-[940/760] w-full">
+    <div className="relative w-full" style={{ aspectRatio: `${PLANTA.largura} / ${PLANTA.altura}` }}>
       {Array.from({ length: 21 }, (_, i) => (
         <div
           key={i}
@@ -391,7 +480,7 @@ function MenuUsuario({ usuario, aoMinhas }: { usuario: Usuario; aoMinhas: () => 
   return (
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setAberto((a) => !a)} aria-label="Conta" aria-expanded={aberto} className="cursor-pointer rounded-full ring-offset-2 ring-offset-bg transition hover:ring-2 hover:ring-borda-forte">
-        <Avatar nome={usuario.nome} />
+        <Avatar nome={usuario.nome} foto={usuario.foto} />
       </button>
       <AnimatePresence>
         {aberto && (
@@ -403,7 +492,7 @@ function MenuUsuario({ usuario, aoMinhas }: { usuario: Usuario; aoMinhas: () => 
             className="absolute right-0 top-12 w-72 origin-top-right rounded-2xl border border-borda bg-surface p-2 shadow-cartao"
           >
             <div className="flex items-center gap-3 px-3 py-2.5">
-              <Avatar nome={usuario.nome} />
+              <Avatar nome={usuario.nome} foto={usuario.foto} />
               <div className="min-w-0">
                 <div className="truncate text-sm font-medium">{usuario.nome}</div>
                 <div className="truncate text-xs text-suave">{usuario.email}</div>

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useRef, useState } from "react";
-import { PLANTA, type BaiaLayout } from "../config/planta";
+import { useEffect, useRef, useState } from "react";
+import { ESPESSURA_DIVISORIA, PLANTA, type BaiaLayout } from "../config/planta";
 import { iniciais } from "../domain/reservas";
 import { NIVEL_ROTULO, TURNOS, TURNO_INFO, type Reserva, type Turno } from "../domain/tipos";
 import { cx } from "./ui";
@@ -13,6 +13,8 @@ export interface EstadoBaia {
   destacada: boolean;
   esmaecida: boolean;
 }
+
+const RAIO_FOTO = 21;
 
 const CORES = {
   livre: { fundo: "var(--surface)", borda: "var(--border-strong)", texto: "var(--muted)" },
@@ -36,7 +38,8 @@ export function Planta({
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [dica, setDica] = useState<{ baia: number; x: number; y: number } | null>(null);
-  const { sala, corredor, entrada, impressora } = PLANTA;
+  const { sala, rotuloCorredor, entrada, impressora, mesaCentral } = PLANTA;
+  const cadeirasPorLado = Math.ceil(mesaCentral.lugares / 2);
   const ordenadas = [...PLANTA.baias].sort((a, b) => a.numero - b.numero);
 
   const mostrarDica = (baia: number, e: React.MouseEvent) => {
@@ -54,25 +57,18 @@ export function Planta({
         role="group"
         aria-label="Planta da sala com as baias"
       >
-        <defs>
-          <pattern id="listras-corredor" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <line x1="0" y1="0" x2="0" y2="10" stroke="var(--border)" strokeWidth="3" />
-          </pattern>
-        </defs>
-
-        <rect x={corredor.x} y={corredor.y} width={corredor.largura} height={corredor.altura} rx="14" fill="url(#listras-corredor)" />
+        <rect x={sala.x} y={sala.y} width={sala.largura} height={sala.altura} rx="20" fill="var(--surface-2)" fillOpacity="0.55" stroke="var(--border-strong)" strokeWidth="2" />
         <text
-          x={corredor.x + corredor.largura / 2}
-          y={corredor.y + corredor.altura / 2 + 30}
-          transform={`rotate(-90 ${corredor.x + corredor.largura / 2} ${corredor.y + corredor.altura / 2 + 30})`}
+          x={rotuloCorredor.x}
+          y={rotuloCorredor.y}
+          transform={`rotate(-90 ${rotuloCorredor.x} ${rotuloCorredor.y})`}
           textAnchor="middle"
+          dominantBaseline="middle"
           className="fill-[var(--muted)] text-[15px] font-medium uppercase tracking-[0.35em]"
         >
           Corredor
         </text>
-
-        <rect x={sala.x} y={sala.y} width={sala.largura} height={sala.altura} rx="20" fill="var(--surface-2)" fillOpacity="0.55" stroke="var(--border-strong)" strokeWidth="2" />
-        {/* abertura da entrada na parede do corredor */}
+        {/* abertura da entrada na parede da esquerda, vinda do corredor */}
         <line x1={entrada.x} y1={entrada.y} x2={entrada.x} y2={entrada.y + entrada.altura} stroke="var(--surface-2)" strokeWidth="5" />
         <path
           d={`M ${entrada.x} ${entrada.y} A ${entrada.altura} ${entrada.altura} 0 0 1 ${entrada.x + entrada.altura * 0.62} ${entrada.y + entrada.altura * 0.78}`}
@@ -90,20 +86,40 @@ export function Planta({
           Entrada
         </text>
 
-        <g>
-          <rect x={impressora.x} y={impressora.y} width={impressora.largura} height={impressora.altura} rx="12" fill="var(--surface)" stroke="var(--border)" strokeDasharray="5 4" />
-          <g transform={`translate(${impressora.x + 16} ${impressora.y + impressora.altura / 2 - 11})`} fill="none" stroke="var(--muted)" strokeWidth="1.6" strokeLinejoin="round">
+        {/* mesa central de uso comum (almoço): só sinalização, não é reservável */}
+        <g aria-label={`Mesa central, ${mesaCentral.lugares} lugares`}>
+          {Array.from({ length: mesaCentral.lugares }, (_, i) => {
+            const lado = i < cadeirasPorLado ? 0 : 1;
+            const posicao = lado === 0 ? i : i - cadeirasPorLado;
+            const quantidadeNoLado = lado === 0 ? cadeirasPorLado : mesaCentral.lugares - cadeirasPorLado;
+            const cx = mesaCentral.x + (mesaCentral.largura / (quantidadeNoLado + 1)) * (posicao + 1);
+            const cy = lado === 0 ? mesaCentral.y - 9 : mesaCentral.y + mesaCentral.altura + 9;
+            return <rect key={i} x={cx - 13} y={cy - 5} width="26" height="10" rx="5" fill="var(--surface)" stroke="var(--border-strong)" strokeWidth="1.2" />;
+          })}
+          <rect x={mesaCentral.x} y={mesaCentral.y} width={mesaCentral.largura} height={mesaCentral.altura} rx="14" fill="var(--surface)" stroke="var(--border-strong)" strokeWidth="1.5" strokeDasharray="6 4" />
+          <text x={mesaCentral.x + mesaCentral.largura / 2} y={mesaCentral.y + mesaCentral.altura / 2 - 3} textAnchor="middle" className="fill-[var(--muted)] text-[13px] font-medium">
+            Mesa central
+          </text>
+          <text x={mesaCentral.x + mesaCentral.largura / 2} y={mesaCentral.y + mesaCentral.altura / 2 + 14} textAnchor="middle" className="fill-[var(--muted)] text-[11px]" opacity="0.8">
+            {mesaCentral.lugares} lugares
+          </text>
+        </g>
+
+        {/* vaga fixa da impressora, do tamanho de uma baia, logo antes da baia 1 */}
+        <g aria-label="Impressora (vaga fixa)">
+          <rect x={impressora.x} y={impressora.y} width={impressora.largura} height={impressora.altura} rx="13" fill="var(--surface)" stroke="var(--border-strong)" strokeWidth="1.5" strokeDasharray="6 4" />
+          <g transform={`translate(${impressora.x + impressora.largura / 2 - 11} ${impressora.y + 16})`} fill="none" stroke="var(--muted)" strokeWidth="1.6" strokeLinejoin="round">
             <rect x="3" y="0" width="16" height="7" rx="1.5" />
             <rect x="0" y="7" width="22" height="10" rx="2.5" />
             <rect x="5" y="13" width="12" height="9" rx="1.5" fill="var(--surface)" />
           </g>
-          <text x={impressora.x + 48} y={impressora.y + impressora.altura / 2 + 5} className="fill-[var(--muted)] text-[13px] font-medium">
+          <text x={impressora.x + impressora.largura / 2} y={impressora.y + impressora.altura - 16} textAnchor="middle" className="fill-[var(--muted)] text-[13px] font-medium">
             Impressora
           </text>
         </g>
 
         {PLANTA.divisorias.map((d, i) => (
-          <line key={i} x1={d.x1} y1={d.y} x2={d.x2} y2={d.y} stroke="var(--border-strong)" strokeWidth="4" strokeLinecap="round" />
+          <line key={i} x1={d.x1} y1={d.y} x2={d.x2} y2={d.y} stroke="var(--border-strong)" strokeWidth={ESPESSURA_DIVISORIA} strokeLinecap="round" />
         ))}
 
         {ordenadas.map((b, i) => (
@@ -188,6 +204,8 @@ function Baia({
 }) {
   const { x, y, largura, altura, numero } = layout;
   const ocupante = estado?.ocupante;
+  const [fotoFalhou, setFotoFalhou] = useState(false);
+  useEffect(() => setFotoFalhou(false), [ocupante?.fotoDiscente]);
   const cor = CORES[ocupante ? ocupante.nivel : "livre"];
   const rotulo = ocupante
     ? `Baia ${numero}, ocupada por ${ocupante.nomeDiscente}, ${NIVEL_ROTULO[ocupante.nivel]}`
@@ -257,20 +275,45 @@ function Baia({
         {numero}
       </text>
       <AnimatePresence mode="wait" initial={false}>
-        <motion.text
-          key={`${chaveAnimacao}-${ocupante?.id ?? "livre"}`}
-          x={x + largura / 2}
-          y={y + altura / 2 + 9}
-          textAnchor="middle"
-          className={cx(ocupante ? "text-[22px] font-semibold tracking-wide" : "text-[13px] font-medium")}
-          fill={cor.texto}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.25, delay: indice * 0.018 }}
-        >
-          {ocupante ? iniciais(ocupante.nomeDiscente) : "livre"}
-        </motion.text>
+        {ocupante?.fotoDiscente && !fotoFalhou ? (
+          <motion.g
+            key={`${chaveAnimacao}-${ocupante.id}-foto`}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.25, delay: indice * 0.018 }}
+          >
+            <clipPath id={`foto-baia-${numero}`}>
+              <circle cx={x + largura / 2} cy={y + altura / 2 + 6} r={RAIO_FOTO} />
+            </clipPath>
+            <image
+              href={ocupante.fotoDiscente}
+              x={x + largura / 2 - RAIO_FOTO}
+              y={y + altura / 2 + 6 - RAIO_FOTO}
+              width={RAIO_FOTO * 2}
+              height={RAIO_FOTO * 2}
+              preserveAspectRatio="xMidYMid slice"
+              clipPath={`url(#foto-baia-${numero})`}
+              onError={() => setFotoFalhou(true)}
+            />
+            <circle cx={x + largura / 2} cy={y + altura / 2 + 6} r={RAIO_FOTO} fill="none" stroke={cor.borda} strokeWidth="2.5" />
+          </motion.g>
+        ) : (
+          <motion.text
+            key={`${chaveAnimacao}-${ocupante?.id ?? "livre"}`}
+            x={x + largura / 2}
+            y={y + altura / 2 + 9}
+            textAnchor="middle"
+            className={cx(ocupante ? "text-[22px] font-semibold tracking-wide" : "text-[13px] font-medium")}
+            fill={cor.texto}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.25, delay: indice * 0.018 }}
+          >
+            {ocupante ? iniciais(ocupante.nomeDiscente) : "livre"}
+          </motion.text>
+        )}
       </AnimatePresence>
       <g aria-hidden>
         {TURNOS.map((t, i) => {
