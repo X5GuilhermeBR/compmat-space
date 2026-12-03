@@ -25,5 +25,3 @@ export const APPS_SCRIPT_URL = import.meta.env.VITE_APPS_SCRIPT_URL ?? "";
 
 /** OAuth Client ID do "Entrar com Google". Só no modo "apps-script". */
 export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
-
-export const INTERVALO_ATUALIZACAO_MS = 30_000;

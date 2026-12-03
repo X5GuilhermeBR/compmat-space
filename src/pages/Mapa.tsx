@@ -187,10 +187,18 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
                 )}
               </div>
             </div>
-            <div className="mt-2 flex items-center justify-end gap-2 px-1 text-xs text-suave">
-              {ocupacao.isFetching && <Spinner className="size-3" />}
+            <div className="mt-2 flex items-center justify-end gap-3 px-1 text-xs text-suave">
               {ocupacao.dataUpdatedAt > 0 &&
                 `Atualizado às ${new Date(ocupacao.dataUpdatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`}
+              <button
+                type="button"
+                onClick={() => ocupacao.refetch()}
+                disabled={ocupacao.isFetching}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-borda px-2.5 py-1 font-medium text-texto transition hover:bg-surface-2 disabled:cursor-default disabled:opacity-60"
+              >
+                {ocupacao.isFetching ? <Spinner className="size-3" /> : <IconeAtualizar className="size-3.5" />}
+                {ocupacao.isFetching ? "Atualizando…" : "Atualizar"}
+              </button>
             </div>
           </section>
 
@@ -390,6 +398,15 @@ function QuemEstaAqui({
         </div>
       )}
     </div>
+  );
+}
+
+function IconeAtualizar({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+      <path d="M20 4v7h-7" />
+    </svg>
   );
 }
 

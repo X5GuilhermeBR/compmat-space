@@ -84,7 +84,7 @@ O layout fica em `src/config/planta.ts`.
 
 Login · Acesso pendente · Mapa · Painel da baia · Modal de reserva em 3 passos · Minhas reservas.
 
-O mapa tem a faixa de dias, o seletor de turno, "Voltar para agora", o contador de ocupação, a legenda, a busca por nome e o destaque "Sua baia". Atualiza a cada 30 s e ao voltar para a aba.
+O mapa tem a faixa de dias, o seletor de turno, "Voltar para agora", o contador de ocupação, a legenda, a busca por nome e o destaque "Sua baia". Os dados atualizam ao abrir a página, depois de reservar ou cancelar e no botão "Atualizar" (sem polling).
 
 Visual minimalista: Inter, tema claro e escuro, animações com Framer Motion respeitando `prefers-reduced-motion`.
 
@@ -94,7 +94,7 @@ Tudo gratuito: GitHub Pages (repositório público), Apps Script, Planilha e OAu
 
 - A tela de consentimento do OAuth precisa estar **"Em produção"**; em "Teste", só aceita 100 usuários. Com os escopos `openid`, `email` e `profile`, não exige verificação.
 - Latência do Apps Script: 1–3 s. A página mostra o último dado em cache enquanto atualiza.
-- Atualização a cada 30 s em vez de tempo real; o conflito é sempre resolvido no servidor.
+- Sem atualização automática: a pessoa recarrega a página ou clica em "Atualizar". O conflito é sempre resolvido no servidor.
 
 ## 9. Entregas
 

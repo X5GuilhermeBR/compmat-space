@@ -5,7 +5,8 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./styles.css";
 
-const cliente = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
+// Nada de buscar sozinho ao voltar para a aba: os dados só atualizam ao recarregar, ao reservar/cancelar ou no botão "Atualizar".
+const cliente = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, refetchOnReconnect: false } } });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

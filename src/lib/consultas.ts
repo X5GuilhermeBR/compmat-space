@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { INTERVALO_ATUALIZACAO_MS, SEMESTRE } from "../config/app";
+import { SEMESTRE } from "../config/app";
 import { repositorio } from "../data";
 import { EVENTO_SESSAO_EXPIRADA } from "../data/repositorio";
 import { momentoPadrao, type Momento } from "../domain/calendario";
@@ -53,12 +53,17 @@ export function useSair() {
   });
 }
 
+/**
+ * Ocupação do semestre. Sem polling: busca ao abrir a página, depois de reservar ou cancelar
+ * e quando a pessoa clica em "Atualizar".
+ */
 export function useOcupacao() {
   return useQuery({
     queryKey: CHAVES.ocupacao,
     queryFn: () => repositorio.ocupacao(),
-    refetchInterval: INTERVALO_ATUALIZACAO_MS,
-    refetchOnWindowFocus: true,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
 
