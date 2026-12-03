@@ -143,7 +143,8 @@ function EntrarComGoogle({ aoEntrar, entrando, erro }: { aoEntrar: (credencial: 
   return (
     <div className="mt-6">
       <div className="relative flex min-h-12 items-center justify-center">
-        <div ref={alvo} className={entrando ? "pointer-events-none flex w-full justify-center opacity-40" : "flex w-full justify-center"} />
+        {/* color-scheme claro evita o fundo branco opaco que o navegador pinta atrás do iframe do Google no tema escuro */}
+        <div ref={alvo} style={{ colorScheme: "light" }} className={entrando ? "pointer-events-none flex w-full justify-center opacity-40" : "flex w-full justify-center"} />
         {(entrando || (!pronto && !falha)) && (
           <span className="absolute inset-0 grid place-items-center text-suave">
             <Spinner />
