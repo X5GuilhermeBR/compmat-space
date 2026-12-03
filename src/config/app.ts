@@ -15,7 +15,7 @@ export const SEMESTRE: Semestre = {
 
 export const DOMINIOS_PERMITIDOS = ["gmail.com"];
 
-export const NOME_SALA = "Sala da Pós";
+export const NOME_SALA = "COMPMAT Space";
 
 /** "mock" guarda tudo no navegador; "apps-script" usa a planilha pelo Apps Script. */
 export const MODO_DADOS = import.meta.env.VITE_MODO_DADOS || "mock";

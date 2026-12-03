@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
-import { DOMINIOS_PERMITIDOS, GOOGLE_CLIENT_ID, NOME_SALA, SEMESTRE } from "../config/app";
+import { GOOGLE_CLIENT_ID, NOME_SALA, SEMESTRE } from "../config/app";
 import { modoDemonstracao } from "../data";
 import { CONTAS_DEMO } from "../data/mock";
 import { Botao, classeInput, Dialogo, IconeGoogle, Logo, Spinner } from "../components/ui";
@@ -23,10 +23,10 @@ export function Login() {
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         className="relative w-full max-w-sm rounded-3xl border border-borda bg-surface/90 p-8 text-center shadow-cartao backdrop-blur-xl"
       >
-        <Logo className="mx-auto size-12" />
+        <Logo className="mx-auto h-10" />
         <h1 className="mt-5 text-2xl font-semibold tracking-tight">{NOME_SALA}</h1>
-        <p className="mt-1.5 text-sm text-suave">Mapa de baias · {SEMESTRE.rotulo}</p>
-        <p className="mt-6 text-sm leading-relaxed text-suave">Veja quem está usando cada baia agora e reserve a sua para o semestre.</p>
+        <p className="mt-1.5 text-sm text-suave">{SEMESTRE.rotulo}</p>
+        <p className="mt-6 text-sm leading-relaxed text-suave">Reserve sua baia agora e garanta seu lugar na sala durante todo o semestre.</p>
         {modoDemonstracao ? (
           <Botao variante="secundario" className="mt-6 h-12 w-full text-[15px]" onClick={() => setEscolhendo(true)}>
             <IconeGoogle />
@@ -35,7 +35,7 @@ export function Login() {
         ) : (
           <EntrarComGoogle aoEntrar={(credencial) => entrar.mutate({ credencial })} entrando={entrar.isPending} erro={entrar.error?.message} />
         )}
-        <p className="mt-4 text-xs text-suave">Contas {DOMINIOS_PERMITIDOS.map((d) => `@${d}`).join(", ")} liberadas pela coordenação.</p>
+        <p className="mt-4 text-xs text-suave">Faça seu acesso usando uma conta Gmail.</p>
       </motion.div>
 
       <Dialogo

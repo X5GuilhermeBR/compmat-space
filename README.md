@@ -1,4 +1,4 @@
-# Mapa de Baias · Sala da Pós
+# Mapa de Baias · COMPMAT Space
 
 Planta da sala com as 21 baias livres e ocupadas por dia e turno (manhã 8–12h, tarde 12–18h, noite 18–22h) no semestre 2027/1. A página abre no momento atual; o discente liberado reserva e cancela a própria baia, e o admin gerencia a de qualquer usuário.
 

@@ -5,7 +5,7 @@ import { NOME_SALA, SEMESTRE } from "../config/app";
 import { NUMEROS_BAIAS, PLANTA, TOTAL_BAIAS } from "../config/planta";
 import { mockRepositorio, modoDemonstracao } from "../data";
 import { ehDiaLetivo, feriadoEm, type Momento } from "../domain/calendario";
-import { diaSemana, formatarData, formatarDataCurta, formatarDataExtenso, formatarHora } from "../domain/datas";
+import { diaSemana, formatarData, formatarDataCurta, formatarDataExtenso } from "../domain/datas";
 import { baiaDoDiscente, datasFuturas, descreverRegra, descreverTurnos, ocupacaoEm } from "../domain/reservas";
 import { TURNOS, TURNO_INFO, type DataISO, type Reserva, type Turno, type Usuario } from "../domain/tipos";
 import { MinhasReservas } from "../components/MinhasReservas";
@@ -131,7 +131,6 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
     <div className="min-h-dvh pb-16">
       <Cabecalho
         usuario={usuario}
-        momento={momento}
         aoReservar={() => abrirReserva({ turno: atual.turno })}
         aoMinhas={() => setMinhasAbertas(true)}
       />
@@ -226,6 +225,30 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
           </section>
 
           <aside className="space-y-4">
+            {minhaReserva ? (
+              <motion.section layout className="rounded-3xl border border-destaque/30 bg-destaque-suave/50 p-5">
+                <div className="text-xs font-medium uppercase tracking-wide text-destaque">Sua baia</div>
+                <div className="mt-1 flex items-center gap-3">
+                  <span className="text-4xl font-semibold tracking-tight">{minhaReserva.baia}</span>
+                  <div className="min-w-0 text-sm">
+                    <div className="font-medium">{descreverTurnos(minhaReserva.turnos)}</div>
+                    <div className="truncate text-xs text-suave">{descreverRegra(minhaReserva.regra)}</div>
+                  </div>
+                </div>
+                <Botao tamanho="sm" className="mt-4 w-full" onClick={() => setMinhasAbertas(true)}>
+                  Ver minhas reservas
+                </Botao>
+              </motion.section>
+            ) : (
+              <section className="rounded-3xl border border-dashed border-borda-forte p-5 text-center">
+                <p className="text-sm font-medium">Você ainda não tem baia</p>
+                <p className="mt-1 text-xs text-suave">Toque numa baia livre ou use o botão abaixo.</p>
+                <Botao variante="primario" tamanho="sm" className="mt-3" onClick={() => abrirReserva({ turno: atual.turno })}>
+                  <IconeMais className="size-3.5" />
+                  Reservar baia
+                </Botao>
+              </section>
+            )}
             <section className="rounded-3xl border border-borda bg-surface p-5 shadow-cartao">
               <div className="text-xs font-medium uppercase tracking-wide text-suave">Ocupação</div>
               <div className="mt-1 flex items-baseline gap-1.5">
@@ -290,30 +313,6 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
               />
             </section>
 
-            {minhaReserva ? (
-              <motion.section layout className="rounded-3xl border border-destaque/30 bg-destaque-suave/50 p-5">
-                <div className="text-xs font-medium uppercase tracking-wide text-destaque">Sua baia</div>
-                <div className="mt-1 flex items-center gap-3">
-                  <span className="text-4xl font-semibold tracking-tight">{minhaReserva.baia}</span>
-                  <div className="min-w-0 text-sm">
-                    <div className="font-medium">{descreverTurnos(minhaReserva.turnos)}</div>
-                    <div className="truncate text-xs text-suave">{descreverRegra(minhaReserva.regra)}</div>
-                  </div>
-                </div>
-                <Botao tamanho="sm" className="mt-4 w-full" onClick={() => setMinhasAbertas(true)}>
-                  Ver minhas reservas
-                </Botao>
-              </motion.section>
-            ) : (
-              <section className="rounded-3xl border border-dashed border-borda-forte p-5 text-center">
-                <p className="text-sm font-medium">Você ainda não tem baia</p>
-                <p className="mt-1 text-xs text-suave">Toque numa baia livre ou use o botão abaixo.</p>
-                <Botao variante="primario" tamanho="sm" className="mt-3" onClick={() => abrirReserva({ turno: atual.turno })}>
-                  <IconeMais className="size-3.5" />
-                  Reservar baia
-                </Botao>
-              </section>
-            )}
           </aside>
         </div>
       </main>
@@ -494,26 +493,22 @@ function EsqueletoPlanta() {
   );
 }
 
-function Cabecalho({ usuario, momento, aoReservar, aoMinhas }: { usuario: Usuario; momento: Momento; aoReservar: () => void; aoMinhas: () => void }) {
-  const turnoAgora = ehDiaLetivo(SEMESTRE, momento.hoje) ? momento.turnoAtual : null;
+function Cabecalho({ usuario, aoReservar, aoMinhas }: { usuario: Usuario; aoReservar: () => void; aoMinhas: () => void }) {
   return (
     <header className="sticky top-0 z-30 border-b border-borda bg-bg/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
-        <Logo className="size-8 shrink-0" />
+        <Logo className="h-6" />
         <div className="min-w-0">
-          <div className="truncate text-[15px] font-semibold leading-tight tracking-tight">{NOME_SALA}</div>
-          <div className="text-xs text-suave">Semestre {SEMESTRE.rotulo}</div>
-        </div>
-
-        <div className="ml-2 hidden items-center gap-2 rounded-full border border-borda bg-surface px-3 py-1.5 text-xs md:flex">
-          <span className="relative flex size-2">
-            {turnoAgora && <span className="absolute inline-flex size-full animate-ping rounded-full bg-mestrado opacity-60" />}
-            <span className={cx("relative inline-flex size-2 rounded-full", turnoAgora ? "bg-mestrado" : "bg-borda-forte")} />
-          </span>
-          <span className="text-suave">Agora</span>
-          <span className="font-medium">{turnoAgora ? TURNO_INFO[turnoAgora].rotulo : "Fora do horário"}</span>
-          <span className="tabular-nums text-suave">{formatarHora(momento.minutos)}</span>
-          {relogioSimulado && <span className="rounded-full bg-doutorado-suave px-1.5 text-[10px] font-medium text-doutorado">simulado</span>}
+          <div className="flex items-center gap-1.5">
+            <span className="truncate text-[15px] font-semibold leading-tight tracking-tight">{NOME_SALA}</span>
+            <span
+              title="Versão de testes: ainda não é a versão oficial"
+              className="shrink-0 rounded-md border border-[#F7A21B]/40 bg-[#F7A21B]/15 px-1.5 py-px text-[10px] font-bold leading-4 tracking-wider text-[#B86E00] dark:text-[#F7A21B]"
+            >
+              BETA
+            </span>
+          </div>
+          <div className="mt-1 text-xs text-suave">Semestre {SEMESTRE.rotulo}</div>
         </div>
 
         <div className="ml-auto flex items-center gap-2">

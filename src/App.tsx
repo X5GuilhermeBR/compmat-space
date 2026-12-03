@@ -17,7 +17,7 @@ export function App() {
           {tela === "carregando" && (
             <div className="grid min-h-dvh place-items-center">
               <div className="flex flex-col items-center gap-4 text-suave">
-                <Logo className="size-10" />
+                <Logo className="h-10" />
                 <Spinner />
               </div>
             </div>
