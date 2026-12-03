@@ -1,0 +1,361 @@
+/**
+ * Roda apps-script/Code.gs de verdade, com a planilha e os serviços do Apps Script simulados,
+ * para garantir que a réplica das regras no servidor se comporta como src/domain.
+ */
+import codigo from "../../apps-script/Code.gs?raw";
+
+type Celula = string | number;
+
+class AbaFalsa {
+  linhas: Celula[][] = [];
+  constructor(public nome: string) {}
+  getDataRange() {
+    return { getDisplayValues: () => this.linhas.map((l) => l.map((c) => String(c).replace(/^'/, ""))) };
+  }
+  appendRow(linha: Celula[]) {
+    this.linhas.push([...linha]);
+  }
+  getRange(linha: number, coluna: number, nLinhas = 1, nColunas = 1) {
+    const intervalo = {
+      setValues: (valores: Celula[][]) => {
+        for (let i = 0; i < nLinhas; i++) {
+          this.linhas[linha - 1 + i] ??= [];
+          for (let j = 0; j < nColunas; j++) this.linhas[linha - 1 + i][coluna - 1 + j] = valores[i][j];
+        }
+        return intervalo;
+      },
+      setFontWeight: () => intervalo,
+      setNumberFormat: () => intervalo,
+    };
+    return intervalo;
+  }
+  getMaxRows() {
+    return 1000;
+  }
+  getLastRow() {
+    return this.linhas.length;
+  }
+  setFrozenRows() {}
+  /** Lê a aba como objetos, para as asserções. */
+  objetos() {
+    const [cab, ...resto] = this.getDataRange().getDisplayValues();
+    return resto.map((l) => Object.fromEntries(cab.map((c, i) => [c, l[i] ?? ""])));
+  }
+}
+
+const CLIENT_ID = "cliente-teste.apps.googleusercontent.com";
+
+interface Claims {
+  email: string;
+  name?: string;
+  aud?: string;
+  email_verified?: string;
+  iss?: string;
+  exp?: string;
+}
+
+function montar(hoje = "2027-03-16") {
+  const abas = new Map<string, AbaFalsa>();
+  const planilha = {
+    getSheetByName: (n: string) => abas.get(n) ?? null,
+    insertSheet: (n: string) => {
+      const a = new AbaFalsa(n);
+      abas.set(n, a);
+      return a;
+    },
+    getSheets: () => [...abas.values()],
+    deleteSheet: (a: AbaFalsa) => abas.delete(a.nome),
+  };
+  const tokens = new Map<string, Claims>();
+  const buscas: string[] = [];
+  const cache = new Map<string, string>();
+  let uuid = 0;
+
+  const globais: Record<string, unknown> = {
+    SpreadsheetApp: { getActiveSpreadsheet: () => planilha, openById: () => planilha },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k: string) => (k === "GOOGLE_CLIENT_ID" ? CLIENT_ID : null) }) },
+    CacheService: { getScriptCache: () => ({ get: (k: string) => cache.get(k) ?? null, put: (k: string, v: string) => void cache.set(k, v) }) },
+    UrlFetchApp: {
+      fetch: (url: string) => {
+        buscas.push(url);
+        const token = decodeURIComponent(url.split("id_token=")[1]);
+        const c = tokens.get(token);
+        const corpo = c && {
+          aud: CLIENT_ID,
+          iss: "https://accounts.google.com",
+          email_verified: "true",
+          exp: String(Math.floor(Date.now() / 1000) + 3600),
+          ...c,
+        };
+        return { getResponseCode: () => (corpo ? 200 : 400), getContentText: () => JSON.stringify(corpo ?? { error: "invalid_token" }) };
+      },
+    },
+    ContentService: { createTextOutput: (s: string) => ({ setMimeType: () => ({ conteudo: s }) }), MimeType: { JSON: "json" } },
+    Utilities: {
+      computeDigest: (_a: unknown, texto: string) => [...texto].map((ch) => (ch.charCodeAt(0) % 256) - 128),
+      DigestAlgorithm: { SHA_256: "sha" },
+      Charset: { UTF_8: "utf8" },
+      getUuid: () => `0000-${String(++uuid).padStart(8, "0")}`,
+      formatDate: () => hoje,
+    },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
+    console: { error: () => {} },
+  };
+  const nomes = Object.keys(globais);
+  const api = new Function(...nomes, `${codigo}\nreturn { doPost, doGet, setup };`)(...nomes.map((n) => globais[n])) as {
+    doPost(e: { postData: { contents: string } }): { conteudo: string };
+    doGet(): { conteudo: string };
+    setup(): void;
+  };
+
+  api.setup();
+
+  const chamar = (acao: string, token: string, dados: Record<string, unknown> = {}) =>
+    JSON.parse(api.doPost({ postData: { contents: JSON.stringify({ acao, token, ...dados }) } }).conteudo);
+
+  /** Cadastra um usuário direto na planilha, como a coordenação faria, e devolve o token dele. */
+  const usuario = (email: string, nome: string, { habilitado = true, admin = false } = {}) => {
+    abas.get("usuarios")!.appendRow([email, nome, habilitado ? "sim" : "não", admin ? "sim" : "não", "", ""]);
+    const token = `tk-${email}`;
+    tokens.set(token, { email, name: nome });
+    return token;
+  };
+
+  return { abas, tokens, buscas, chamar, usuario, api };
+}
+
+const pedido = (extra: Record<string, unknown> = {}) => ({
+  emailDiscente: "ana.souza@gmail.com",
+  nomeDiscente: "Ana Souza",
+  nivel: "mestrado",
+  baia: 1,
+  turnos: ["manha"],
+  regra: { modo: "unico", data: "2027-03-17" },
+  aceitarParcial: false,
+  ...extra,
+});
+
+describe("apps-script/Code.gs", () => {
+  it("setup creates the four sheets with headers, config and holidays", () => {
+    const { abas } = montar();
+    expect([...abas.keys()]).toEqual(["usuarios", "reservas", "config", "feriados"]);
+    expect(abas.get("reservas")!.linhas[0]).toContain("excecoes");
+    expect(abas.get("config")!.objetos().find((c) => c.chave === "dominios")?.valor).toBe("gmail.com");
+    expect(abas.get("feriados")!.objetos().map((f) => f.data)).toEqual(["2027-03-26", "2027-04-21", "2027-05-27"]);
+  });
+
+  it("answers GET as a health check", () => {
+    expect(JSON.parse(montar().api.doGet().conteudo)).toMatchObject({ ok: true });
+  });
+
+  describe("eu", () => {
+    it("creates a pending user on first access, only once", () => {
+      const { chamar, tokens, abas } = montar();
+      tokens.set("t", { email: "Novo.Discente@gmail.com", name: "Novo Discente" });
+      expect(chamar("eu", "t")).toEqual({ ok: true, dados: { email: "novo.discente@gmail.com", nome: "Novo Discente", habilitado: false, admin: false } });
+      chamar("eu", "t");
+      const usuarios = abas.get("usuarios")!.objetos();
+      expect(usuarios).toHaveLength(1);
+      expect(usuarios[0]).toMatchObject({ email: "novo.discente@gmail.com", habilitado: "não", admin: "não" });
+    });
+
+    it("refuses other domains, unverified e-mails, foreign audiences and bad tokens", () => {
+      const { chamar, tokens } = montar();
+      tokens.set("outlook", { email: "fulano@outlook.com" });
+      tokens.set("nao-verificado", { email: "fulano@gmail.com", email_verified: "false" });
+      tokens.set("outro-app", { email: "fulano@gmail.com", aud: "outro.apps.googleusercontent.com" });
+      expect(chamar("eu", "outlook").erro).toMatchObject({ codigo: "sem-permissao", mensagem: "Use uma conta @gmail.com." });
+      expect(chamar("eu", "nao-verificado").erro.codigo).toBe("sem-permissao");
+      expect(chamar("eu", "outro-app").erro.codigo).toBe("nao-autenticado");
+      expect(chamar("eu", "inexistente").erro.codigo).toBe("nao-autenticado");
+      expect(chamar("eu", "").erro.codigo).toBe("nao-autenticado");
+    });
+
+    it("caches the token check", () => {
+      const { chamar, usuario, buscas } = montar();
+      const t = usuario("ana.souza@gmail.com", "Ana Souza");
+      chamar("eu", t);
+      chamar("eu", t);
+      expect(buscas).toHaveLength(1);
+    });
+
+    it("rejects unknown actions", () => {
+      const { chamar, usuario } = montar();
+      expect(chamar("apagar-tudo", usuario("ana.souza@gmail.com", "Ana")).erro.codigo).toBe("dados-invalidos");
+    });
+  });
+
+  describe("reservar", () => {
+    it("blocks pending users", () => {
+      const { chamar, usuario } = montar();
+      const t = usuario("ana.souza@gmail.com", "Ana", { habilitado: false });
+      expect(chamar("ocupacao", t).erro.codigo).toBe("nao-habilitado");
+      expect(chamar("reservar", t, { pedido: pedido() }).erro.codigo).toBe("nao-habilitado");
+    });
+
+    it("writes the row with recurrence, holidays skipped and criado_por", () => {
+      const { chamar, usuario, abas } = montar();
+      const t = usuario("ana.souza@gmail.com", "Ana Souza");
+      const r = chamar("reservar", t, {
+        pedido: pedido({ turnos: ["manha", "tarde"], regra: { modo: "semana", inicio: "2027-03-17", fim: "2027-03-31", diasSemana: [5] } }),
+      });
+      expect(r.ok).toBe(true);
+      expect(r.dados.ocupadas).toEqual([]);
+      const linha = abas.get("reservas")!.objetos()[0];
+      expect(linha).toMatchObject({
+        semestre: "2027-1",
+        baia: "1",
+        email_discente: "ana.souza@gmail.com",
+        criado_por: "ana.souza@gmail.com",
+        turnos: "manha;tarde",
+        modo: "semana",
+        inicio: "2027-03-17",
+        fim: "2027-03-31",
+        dias_semana: "5",
+        status: "ativa",
+      });
+      // 19/03 e 26/03 (feriado) são sextas: a ocupação só mostra a de 19/03
+      const ocupacao = chamar("ocupacao", t).dados;
+      expect(ocupacao).toHaveLength(1);
+      expect(ocupacao[0].regra).toEqual({ modo: "semana", inicio: "2027-03-17", fim: "2027-03-31", diasSemana: [5] });
+    });
+
+    it("accepts holidays typed by the coordination as DD/MM/AAAA", () => {
+      const { chamar, usuario, abas } = montar();
+      abas.get("feriados")!.appendRow(["17/03/2027", "Recesso"]);
+      const t = usuario("ana.souza@gmail.com", "Ana Souza");
+      expect(chamar("reservar", t, { pedido: pedido() }).erro.codigo).toBe("sem-datas");
+    });
+
+    it("refuses past dates", () => {
+      const { chamar, usuario } = montar();
+      const t = usuario("ana.souza@gmail.com", "Ana Souza");
+      expect(chamar("reservar", t, { pedido: pedido({ regra: { modo: "unico", data: "2027-03-15" } }) }).erro.codigo).toBe("sem-datas");
+    });
+
+    it("refuses conflicts unless aceitarParcial, then records the busy days as exceptions", () => {
+      const { chamar, usuario, abas } = montar();
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      const bruno = usuario("bruno@gmail.com", "Bruno Lima");
+      chamar("reservar", ana, { pedido: pedido() });
+
+      const doBruno = pedido({ emailDiscente: "bruno@gmail.com", nomeDiscente: "Bruno Lima", nivel: "doutorado", regra: { modo: "periodo", inicio: "2027-03-17", fim: "2027-03-19" } });
+      const recusado = chamar("reservar", bruno, { pedido: doBruno });
+      expect(recusado.erro).toMatchObject({ codigo: "conflito", mensagem: "1 data já está ocupada." });
+      expect(recusado.erro.conflitos[0].reserva.emailDiscente).toBeUndefined();
+
+      const parcial = chamar("reservar", bruno, { pedido: { ...doBruno, aceitarParcial: true } });
+      expect(parcial.dados.ocupadas).toEqual(["2027-03-17"]);
+      expect(parcial.dados.reserva.excecoes).toEqual(["2027-03-17"]);
+      expect(abas.get("reservas")!.objetos()[1].excecoes).toBe("2027-03-17");
+    });
+
+    it("refuses when every date is taken, even with aceitarParcial", () => {
+      const { chamar, usuario } = montar();
+      chamar("reservar", usuario("ana.souza@gmail.com", "Ana Souza"), { pedido: pedido() });
+      const bruno = usuario("bruno@gmail.com", "Bruno Lima");
+      const r = chamar("reservar", bruno, { pedido: pedido({ emailDiscente: "bruno@gmail.com", nomeDiscente: "Bruno", aceitarParcial: true }) });
+      expect(r.erro.codigo).toBe("conflito");
+    });
+
+    it("keeps one desk per student", () => {
+      const { chamar, usuario } = montar();
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      chamar("reservar", ana, { pedido: pedido() });
+      expect(chamar("reservar", ana, { pedido: pedido({ baia: 2, regra: { modo: "unico", data: "2027-03-18" } }) }).erro.codigo).toBe("outra-baia");
+      expect(chamar("reservar", ana, { pedido: pedido({ regra: { modo: "unico", data: "2027-03-18" } }) }).ok).toBe(true);
+    });
+
+    it("lets only admins book for others, and only for enabled users", () => {
+      const { chamar, usuario, abas } = montar();
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      const admin = usuario("coordenacao.ppg@gmail.com", "Coordenação", { admin: true });
+      usuario("pendente@gmail.com", "Pendente", { habilitado: false });
+      usuario("bruno@gmail.com", "Bruno Lima");
+
+      const paraBruno = pedido({ emailDiscente: "bruno@gmail.com", nomeDiscente: "Bruno Lima" });
+      expect(chamar("reservar", ana, { pedido: paraBruno }).erro.codigo).toBe("sem-permissao");
+      expect(chamar("reservar", admin, { pedido: pedido({ emailDiscente: "pendente@gmail.com" }) }).erro.codigo).toBe("discente-inexistente");
+      expect(chamar("reservar", admin, { pedido: pedido({ emailDiscente: "ninguem@gmail.com" }) }).erro.codigo).toBe("discente-inexistente");
+      expect(chamar("reservar", admin, { pedido: paraBruno }).ok).toBe(true);
+      expect(abas.get("reservas")!.objetos()[0]).toMatchObject({ email_discente: "bruno@gmail.com", criado_por: "coordenacao.ppg@gmail.com" });
+    });
+
+    it("validates the payload", () => {
+      const { chamar, usuario } = montar();
+      const t = usuario("ana.souza@gmail.com", "Ana Souza");
+      expect(chamar("reservar", t, {}).erro.codigo).toBe("dados-invalidos");
+      expect(chamar("reservar", t, { pedido: pedido({ baia: 22 }) }).erro.codigo).toBe("dados-invalidos");
+      expect(chamar("reservar", t, { pedido: pedido({ turnos: ["madrugada"] }) }).erro.codigo).toBe("dados-invalidos");
+      expect(chamar("reservar", t, { pedido: pedido({ nivel: "graduacao" }) }).erro.codigo).toBe("dados-invalidos");
+      expect(chamar("reservar", t, { pedido: pedido({ regra: { modo: "unico", data: "17/03/2027" } }) }).erro.codigo).toBe("dados-invalidos");
+    });
+
+    it("stores text with a leading apostrophe so the sheet never runs a formula", () => {
+      const { chamar, usuario, abas } = montar();
+      const t = usuario("ana.souza@gmail.com", "Ana Souza");
+      chamar("reservar", t, { pedido: pedido({ nomeDiscente: '=HYPERLINK("http://x")' }) });
+      const linha = abas.get("reservas")!.linhas[1];
+      expect(linha[3]).toBe(`'=HYPERLINK("http://x")`);
+      expect(linha[2]).toBe(1);
+    });
+  });
+
+  describe("privacidade", () => {
+    it("hides other students' e-mails from non-admins", () => {
+      const { chamar, usuario } = montar();
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      const julia = usuario("julia.campos@gmail.com", "Julia Campos");
+      const admin = usuario("coordenacao.ppg@gmail.com", "Coordenação", { admin: true });
+      chamar("reservar", ana, { pedido: pedido() });
+
+      const vistaJulia = chamar("ocupacao", julia).dados[0];
+      expect(vistaJulia.emailDiscente).toBeUndefined();
+      expect(vistaJulia.criadoPor).toBeUndefined();
+      expect(JSON.stringify(chamar("ocupacao", julia))).not.toContain("ana.souza@gmail.com");
+      expect(chamar("ocupacao", ana).dados[0].emailDiscente).toBe("ana.souza@gmail.com");
+      expect(chamar("ocupacao", admin).dados[0].emailDiscente).toBe("ana.souza@gmail.com");
+    });
+
+    it("lists enabled users only for admins", () => {
+      const { chamar, usuario } = montar();
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      const admin = usuario("coordenacao.ppg@gmail.com", "Coordenação", { admin: true });
+      usuario("pendente@gmail.com", "Pendente", { habilitado: false });
+      expect(chamar("usuarios", ana).erro.codigo).toBe("sem-permissao");
+      expect(chamar("usuarios", admin).dados.map((u: { email: string }) => u.email)).toEqual(["ana.souza@gmail.com", "coordenacao.ppg@gmail.com"]);
+    });
+  });
+
+  describe("cancelar", () => {
+    it("lets only the owner or an admin cancel", () => {
+      const { chamar, usuario } = montar();
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      const julia = usuario("julia.campos@gmail.com", "Julia Campos");
+      const admin = usuario("coordenacao.ppg@gmail.com", "Coordenação", { admin: true });
+      const { id } = chamar("reservar", ana, { pedido: pedido({ regra: { modo: "periodo", inicio: "2027-03-17", fim: "2027-03-19" } }) }).dados.reserva;
+
+      expect(chamar("cancelar", julia, { id }).erro.codigo).toBe("sem-permissao");
+      expect(chamar("cancelar", admin, { id, datas: ["2027-03-18"] }).dados.excecoes).toEqual(["2027-03-18"]);
+      expect(chamar("cancelar", ana, { id }).dados.status).toBe("cancelada");
+      expect(chamar("ocupacao", ana).dados).toEqual([]);
+    });
+
+    it("keeps past days in the history when cancelling everything", () => {
+      const { chamar, usuario, abas } = montar();
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      abas.get("reservas")!.appendRow(["r_antiga", "2027-1", 1, "Ana Souza", "mestrado", "", "ana.souza@gmail.com", "ana.souza@gmail.com", "manha", "periodo", "2027-03-15", "2027-03-17", "", "", "", "", "ativa", "", ""]);
+
+      const atualizada = chamar("cancelar", ana, { id: "r_antiga" }).dados;
+      expect(atualizada.excecoes).toEqual(["2027-03-16", "2027-03-17"]);
+      expect(atualizada.status).toBe("ativa");
+      expect(abas.get("reservas")!.objetos()[0]).toMatchObject({ excecoes: "2027-03-16;2027-03-17", status: "ativa" });
+      expect(chamar("cancelar", ana, { id: "r_antiga" }).erro.codigo).toBe("sem-datas");
+    });
+
+    it("reports a missing reservation", () => {
+      const { chamar, usuario } = montar();
+      expect(chamar("cancelar", usuario("ana.souza@gmail.com", "Ana"), { id: "r_nada" }).erro.codigo).toBe("sem-datas");
+    });
+  });
+});

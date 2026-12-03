@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f6f6f8;
+  --surface: #ffffff;
+  --surface-2: #f2f2f5;
+  --border: #e5e5eb;
+  --border-strong: #d4d4dc;
+  --text: #15151c;
+  --muted: #6b6b78;
+  --accent: #5b57f5;
+  --accent-soft: #ecebff;
+  --accent-text: #ffffff;
+  --mestrado: #0d9488;
+  --mestrado-soft: #d7f3ef;
+  --doutorado: #d97706;
+  --doutorado-soft: #fdecd3;
+  --perigo: #dc2626;
+  --perigo-soft: #fde4e4;
+  --sombra: 0 1px 2px rgb(16 16 24 / 0.04), 0 8px 24px -12px rgb(16 16 24 / 0.12);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0b0f;
+    --surface: #14141a;
+    --surface-2: #1b1b23;
+    --border: #262631;
+    --border-strong: #34343f;
+    --text: #ececf2;
+    --muted: #8e8e9c;
+    --accent: #7c79ff;
+    --accent-soft: #23224a;
+    --accent-text: #ffffff;
+    --mestrado: #2dd4bf;
+    --mestrado-soft: #0f2f2c;
+    --doutorado: #fbbf24;
+    --doutorado-soft: #33270d;
+    --perigo: #f87171;
+    --perigo-soft: #3a1717;
+    --sombra: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -16px rgb(0 0 0 / 0.6);
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-borda: var(--border);
+  --color-borda-forte: var(--border-strong);
+  --color-texto: var(--text);
+  --color-suave: var(--muted);
+  --color-destaque: var(--accent);
+  --color-destaque-suave: var(--accent-soft);
+  --color-mestrado: var(--mestrado);
+  --color-mestrado-suave: var(--mestrado-soft);
+  --color-doutorado: var(--doutorado);
+  --color-doutorado-suave: var(--doutorado-soft);
+  --color-perigo: var(--perigo);
+  --color-perigo-suave: var(--perigo-soft);
+  --shadow-cartao: var(--sombra);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv11", "ss01";
+}
+
+body {
+  min-height: 100dvh;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+@media (prefers-color-scheme: dark) {
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

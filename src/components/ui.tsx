@@ -1,0 +1,331 @@
+import { AnimatePresence, motion } from "framer-motion";
+import { createContext, useCallback, useContext, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+
+export function cx(...classes: (string | false | null | undefined)[]) {
+  return classes.filter(Boolean).join(" ");
+}
+
+type Variante = "primario" | "secundario" | "fantasma" | "perigo";
+
+const VARIANTES: Record<Variante, string> = {
+  primario: "bg-destaque text-white hover:brightness-110 shadow-sm",
+  secundario: "bg-surface text-texto border border-borda hover:border-borda-forte hover:bg-surface-2",
+  fantasma: "text-suave hover:text-texto hover:bg-surface-2",
+  perigo: "bg-perigo-suave text-perigo hover:brightness-95",
+};
+
+export function Botao({
+  variante = "secundario",
+  tamanho = "md",
+  carregando,
+  className,
+  children,
+  disabled,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variante?: Variante; tamanho?: "sm" | "md"; carregando?: boolean }) {
+  return (
+    <button
+      type="button"
+      {...props}
+      disabled={disabled || carregando}
+      className={cx(
+        "inline-flex cursor-pointer select-none items-center justify-center gap-2 rounded-xl font-medium transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
+        tamanho === "sm" ? "h-8 px-3 text-[13px]" : "h-10 px-4 text-sm",
+        VARIANTES[variante],
+        className,
+      )}
+    >
+      {carregando && <Spinner />}
+      {children}
+    </button>
+  );
+}
+
+export function Spinner({ className }: { className?: string }) {
+  return <span className={cx("inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent", className)} aria-hidden />;
+}
+
+export function useEhCelular() {
+  const consulta = "(max-width: 639px)";
+  const [celular, setCelular] = useState(() => typeof window !== "undefined" && window.matchMedia?.(consulta).matches);
+  useEffect(() => {
+    const mq = window.matchMedia?.(consulta);
+    if (!mq) return;
+    const ouvir = () => setCelular(mq.matches);
+    mq.addEventListener("change", ouvir);
+    return () => mq.removeEventListener("change", ouvir);
+  }, []);
+  return celular;
+}
+
+/** Diálogo central no desktop e bottom sheet no celular; `lado="direita"` vira painel lateral. */
+export function Dialogo({
+  aberto,
+  aoFechar,
+  titulo,
+  subtitulo,
+  lado = "centro",
+  largura = "max-w-lg",
+  children,
+  rodape,
+}: {
+  aberto: boolean;
+  aoFechar: () => void;
+  titulo: ReactNode;
+  subtitulo?: ReactNode;
+  lado?: "centro" | "direita";
+  largura?: string;
+  children: ReactNode;
+  rodape?: ReactNode;
+}) {
+  const celular = useEhCelular();
+  const folha = celular;
+  const direita = !celular && lado === "direita";
+
+  useEffect(() => {
+    if (!aberto) return;
+    const tecla = (e: KeyboardEvent) => e.key === "Escape" && aoFechar();
+    window.addEventListener("keydown", tecla);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", tecla);
+      document.body.style.overflow = overflow;
+    };
+  }, [aberto, aoFechar]);
+
+  const animacao = folha
+    ? { initial: { y: "100%" }, animate: { y: 0 }, exit: { y: "100%" } }
+    : direita
+      ? { initial: { x: "100%" }, animate: { x: 0 }, exit: { x: "100%" } }
+      : { initial: { opacity: 0, y: 16, scale: 0.98 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0, y: 8, scale: 0.98 } };
+
+  return createPortal(
+    <AnimatePresence>
+      {aberto && (
+        <div className={cx("fixed inset-0 z-50 flex", folha ? "items-end" : direita ? "justify-end" : "items-center justify-center p-4")}>
+          <motion.div
+            className="absolute inset-0 bg-black/30 backdrop-blur-[2px]"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={aoFechar}
+          />
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            {...animacao}
+            transition={{ type: "spring", damping: 30, stiffness: 320 }}
+            className={cx(
+              "relative flex flex-col bg-surface shadow-2xl",
+              folha && "max-h-[92dvh] w-full rounded-t-3xl",
+              direita && "h-full w-full max-w-md border-l border-borda",
+              !folha && !direita && cx("max-h-[90dvh] w-full rounded-3xl border border-borda", largura),
+            )}
+          >
+            {folha && <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-borda-forte" />}
+            <div className="flex items-start justify-between gap-4 px-6 pb-3 pt-5">
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold tracking-tight">{titulo}</h2>
+                {subtitulo && <div className="mt-0.5 text-sm text-suave">{subtitulo}</div>}
+              </div>
+              <button
+                type="button"
+                onClick={aoFechar}
+                aria-label="Fechar"
+                className="-mr-2 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-suave transition hover:bg-surface-2 hover:text-texto"
+              >
+                <IconeX />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">{children}</div>
+            {rodape && <div className="border-t border-borda px-6 py-4">{rodape}</div>}
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>,
+    document.body,
+  );
+}
+
+interface Toast {
+  id: number;
+  texto: string;
+  tipo: "sucesso" | "erro";
+}
+
+const ToastContexto = createContext<(texto: string, tipo?: Toast["tipo"]) => void>(() => {});
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const mostrar = useCallback((texto: string, tipo: Toast["tipo"] = "sucesso") => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t, { id, texto, tipo }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4200);
+  }, []);
+  return (
+    <ToastContexto.Provider value={mostrar}>
+      {children}
+      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4" aria-live="polite">
+        <AnimatePresence>
+          {toasts.map((t) => (
+            <motion.div
+              key={t.id}
+              layout
+              initial={{ opacity: 0, y: 16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.96 }}
+              className="pointer-events-auto flex items-center gap-2.5 rounded-2xl border border-borda bg-surface px-4 py-3 text-sm font-medium shadow-cartao"
+            >
+              <span className={cx("grid size-5 place-items-center rounded-full text-white", t.tipo === "sucesso" ? "bg-mestrado" : "bg-perigo")}>
+                {t.tipo === "sucesso" ? <IconeCheck className="size-3" /> : "!"}
+              </span>
+              {t.texto}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+    </ToastContexto.Provider>
+  );
+}
+
+export const useToast = () => useContext(ToastContexto);
+
+export function Segmentado<T extends string>({
+  opcoes,
+  valor,
+  aoMudar,
+  id,
+  className,
+}: {
+  opcoes: { valor: T; rotulo: ReactNode; detalhe?: ReactNode }[];
+  valor: T;
+  aoMudar: (v: T) => void;
+  id: string;
+  className?: string;
+}) {
+  return (
+    <div role="radiogroup" className={cx("relative grid rounded-2xl bg-surface-2 p-1", className)} style={{ gridTemplateColumns: `repeat(${opcoes.length}, minmax(0, 1fr))` }}>
+      {opcoes.map((o) => {
+        const ativo = o.valor === valor;
+        return (
+          <button
+            key={o.valor}
+            type="button"
+            role="radio"
+            aria-checked={ativo}
+            onClick={() => aoMudar(o.valor)}
+            className={cx("relative z-0 cursor-pointer rounded-xl px-3 py-2 text-sm font-medium transition-colors", ativo ? "text-texto" : "text-suave hover:text-texto")}
+          >
+            {ativo && (
+              <motion.span
+                layoutId={`seg-${id}`}
+                className="absolute inset-0 -z-10 rounded-xl bg-surface shadow-sm ring-1 ring-borda"
+                transition={{ type: "spring", stiffness: 420, damping: 34 }}
+              />
+            )}
+            <span className="block leading-tight">{o.rotulo}</span>
+            {o.detalhe && <span className="block text-[11px] font-normal leading-tight text-suave">{o.detalhe}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Campo({ rotulo, dica, erro, children, opcional }: { rotulo: string; dica?: ReactNode; erro?: string; children: ReactNode; opcional?: boolean }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 flex items-baseline gap-1.5 text-sm font-medium">
+        {rotulo}
+        {opcional && <span className="text-xs font-normal text-suave">opcional</span>}
+      </span>
+      {children}
+      {erro ? <span className="mt-1 block text-xs text-perigo">{erro}</span> : dica && <span className="mt-1 block text-xs text-suave">{dica}</span>}
+    </label>
+  );
+}
+
+export const classeInput =
+  "h-11 w-full rounded-xl border border-borda bg-surface px-3.5 text-sm outline-none transition placeholder:text-suave/70 focus:border-destaque focus:ring-4 focus:ring-destaque/15";
+
+export function Avatar({ nome, cor = "destaque", tamanho = "md" }: { nome: string; cor?: "destaque" | "mestrado" | "doutorado"; tamanho?: "sm" | "md" | "lg" }) {
+  const iniciais = nome
+    .split(/\s+/)
+    .filter((p) => !/^(da|de|do|das|dos|e)$/i.test(p))
+    .map((p) => p[0])
+    .filter(Boolean);
+  const texto = ((iniciais[0] ?? "") + (iniciais.length > 1 ? iniciais[iniciais.length - 1] : "")).toUpperCase();
+  const cores = {
+    destaque: "bg-destaque-suave text-destaque",
+    mestrado: "bg-mestrado-suave text-mestrado",
+    doutorado: "bg-doutorado-suave text-doutorado",
+  };
+  const tamanhos = { sm: "size-7 text-[11px]", md: "size-9 text-xs", lg: "size-12 text-sm" };
+  return <span className={cx("grid shrink-0 place-items-center rounded-full font-semibold", cores[cor], tamanhos[tamanho])}>{texto}</span>;
+}
+
+export function IconeX({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className={className}>
+      <path d="M5 5l10 10M15 5L5 15" />
+    </svg>
+  );
+}
+
+export function IconeCheck({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M4.5 10.5l3.5 3.5 7.5-8" />
+    </svg>
+  );
+}
+
+export function IconeSeta({ direcao, className = "size-4" }: { direcao: "esquerda" | "direita"; className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d={direcao === "esquerda" ? "M12 5l-5 5 5 5" : "M8 5l5 5-5 5"} />
+    </svg>
+  );
+}
+
+export function IconeBusca({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className={className}>
+      <circle cx="9" cy="9" r="5.5" />
+      <path d="M13 13l3.5 3.5" />
+    </svg>
+  );
+}
+
+export function IconeMais({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={className}>
+      <path d="M10 4.5v11M4.5 10h11" />
+    </svg>
+  );
+}
+
+export function IconeGoogle({ className = "size-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden>
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </svg>
+  );
+}
+
+export function Logo({ className = "size-9" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden>
+      <rect x="1" y="1" width="30" height="30" rx="9" fill="var(--accent)" />
+      <rect x="8" y="8" width="7" height="7" rx="2" fill="white" />
+      <rect x="17" y="8" width="7" height="7" rx="2" fill="white" opacity=".45" />
+      <rect x="8" y="17" width="7" height="7" rx="2" fill="white" opacity=".45" />
+      <rect x="17" y="17" width="7" height="7" rx="2" fill="white" />
+    </svg>
+  );
+}

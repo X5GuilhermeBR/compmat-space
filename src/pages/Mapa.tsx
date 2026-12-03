@@ -1,0 +1,459 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { NOME_SALA, SEMESTRE } from "../config/app";
+import { NUMEROS_BAIAS, TOTAL_BAIAS } from "../config/planta";
+import { mockRepositorio, modoDemonstracao } from "../data";
+import { ehDiaLetivo, feriadoEm, type Momento } from "../domain/calendario";
+import { diaSemana, formatarData, formatarDataExtenso, formatarHora } from "../domain/datas";
+import { baiaDoDiscente, datasFuturas, descreverRegra, descreverTurnos, ocupacaoEm } from "../domain/reservas";
+import { TURNOS, TURNO_INFO, type DataISO, type Reserva, type Turno, type Usuario } from "../domain/tipos";
+import { MinhasReservas } from "../components/MinhasReservas";
+import { ModalReserva, type InicioReserva } from "../components/ModalReserva";
+import { AvisoSituacao, NavegacaoTempo } from "../components/NavegacaoTempo";
+import { PainelBaia } from "../components/PainelBaia";
+import { Planta, type EstadoBaia } from "../components/Planta";
+import { Avatar, Botao, classeInput, cx, IconeBusca, IconeMais, IconeX, Logo, Spinner } from "../components/ui";
+import { CHAVES, useAgora, useOcupacao, useSair } from "../lib/consultas";
+import { relogioSimulado } from "../lib/relogio";
+
+interface Selecao {
+  data: DataISO;
+  turno: Turno;
+}
+
+function lerUrl(): Selecao | null {
+  const p = new URLSearchParams(window.location.search);
+  const data = p.get("data");
+  const turno = p.get("turno") as Turno | null;
+  if (!data || !/^\d{4}-\d{2}-\d{2}$/.test(data) || data < SEMESTRE.inicio || data > SEMESTRE.fim) return null;
+  return { data, turno: turno && TURNOS.includes(turno) ? turno : "manha" };
+}
+
+function escreverUrl(selecao: Selecao | null) {
+  const p = new URLSearchParams(window.location.search);
+  if (selecao) {
+    p.set("data", selecao.data);
+    p.set("turno", selecao.turno);
+  } else {
+    p.delete("data");
+    p.delete("turno");
+  }
+  const qs = p.toString();
+  window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+}
+
+function textoSituacao(m: Momento): string | null {
+  const alvo = `${formatarDataExtenso(m.data)}, ${TURNO_INFO[m.turno].rotulo.toLowerCase()}`;
+  switch (m.situacao) {
+    case "agora":
+      return null;
+    case "fora-horario":
+      return `Fora do horário de uso (22h às 8h). Mostrando o próximo turno: ${alvo}.`;
+    case "sem-expediente":
+      return `Hoje não tem expediente. Mostrando o próximo dia letivo: ${alvo}.`;
+    case "antes-semestre":
+      return `O semestre ${SEMESTRE.rotulo} começa em ${formatarData(SEMESTRE.inicio)}. Mostrando o primeiro dia.`;
+    case "apos-semestre":
+      return `O semestre ${SEMESTRE.rotulo} terminou em ${formatarData(SEMESTRE.fim)}. Mostrando o último dia letivo.`;
+  }
+}
+
+export function Mapa({ usuario }: { usuario: Usuario }) {
+  const momento = useAgora();
+  const ocupacao = useOcupacao();
+  const reservas = useMemo(() => ocupacao.data ?? [], [ocupacao.data]);
+
+  const [selecao, setSelecao] = useState<Selecao | null>(lerUrl);
+  const atual: Selecao = selecao ?? { data: momento.data, turno: momento.turno };
+  const seguindoAgora = selecao === null;
+
+  const [busca, setBusca] = useState("");
+  const [baiaAberta, setBaiaAberta] = useState<number | null>(null);
+  const [reservando, setReservando] = useState<InicioReserva | null>(null);
+  const [minhasAbertas, setMinhasAbertas] = useState(false);
+
+  useEffect(() => escreverUrl(selecao), [selecao]);
+
+  const hoje = momento.hoje;
+  const minhaBaia = baiaDoDiscente(reservas, usuario.email, SEMESTRE, hoje);
+  const diaLetivo = ehDiaLetivo(SEMESTRE, atual.data);
+  const feriado = feriadoEm(SEMESTRE, atual.data);
+  const semExpediente = diaLetivo ? undefined : feriado ? `Feriado: ${feriado.descricao}` : [0, 6].includes(diaSemana(atual.data)) ? "Fim de semana" : "Fora do semestre";
+
+  const baiasBuscadas = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    if (termo.length < 2) return null;
+    return new Set(reservas.filter((r) => r.nomeDiscente.toLowerCase().includes(termo)).map((r) => r.baia));
+  }, [busca, reservas]);
+
+  const estados = useMemo(() => {
+    const porTurno = Object.fromEntries(TURNOS.map((t) => [t, ocupacaoEm(reservas, SEMESTRE, atual.data, t)])) as Record<Turno, Map<number, Reserva>>;
+    const mapa = new Map<number, EstadoBaia>();
+    for (const n of NUMEROS_BAIAS) {
+      mapa.set(n, {
+        ocupante: diaLetivo ? porTurno[atual.turno].get(n) : undefined,
+        turnosDoDia: Object.fromEntries(TURNOS.map((t) => [t, diaLetivo && porTurno[t].has(n)])) as Record<Turno, boolean>,
+        minha: minhaBaia === n,
+        destacada: !!baiasBuscadas?.has(n),
+        esmaecida: !!baiasBuscadas && !baiasBuscadas.has(n),
+      });
+    }
+    return mapa;
+  }, [reservas, atual.data, atual.turno, diaLetivo, minhaBaia, baiasBuscadas]);
+
+  const ocupadas = [...estados.values()].filter((e) => e.ocupante).length;
+  const minhaReserva = reservas.find((r) => r.emailDiscente === usuario.email && r.baia === minhaBaia && datasFuturas(r, SEMESTRE, hoje).length);
+
+  const abrirReserva = (inicio: InicioReserva = {}) => {
+    setBaiaAberta(null);
+    setMinhasAbertas(false);
+    setReservando({ data: atual.data, ...inicio });
+  };
+
+  return (
+    <div className="min-h-dvh pb-16">
+      <Cabecalho
+        usuario={usuario}
+        momento={momento}
+        aoReservar={() => abrirReserva({ turno: atual.turno })}
+        aoMinhas={() => setMinhasAbertas(true)}
+      />
+
+      <main className="mx-auto max-w-7xl space-y-4 px-4 pt-4 sm:px-6">
+        <section className="rounded-3xl border border-borda bg-surface p-4 shadow-cartao sm:p-5">
+          <NavegacaoTempo
+            data={atual.data}
+            turno={atual.turno}
+            hoje={hoje}
+            aoMudarData={(data) => setSelecao({ data, turno: atual.turno })}
+            aoMudarTurno={(turno) => setSelecao({ data: atual.data, turno })}
+          />
+        </section>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.h1
+                key={`${atual.data}-${atual.turno}`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+                className="text-lg font-semibold tracking-tight first-letter:uppercase"
+              >
+                {formatarDataExtenso(atual.data)} · {TURNO_INFO[atual.turno].rotulo}
+              </motion.h1>
+            </AnimatePresence>
+          </div>
+          <AnimatePresence>
+            {!seguindoAgora && (
+              <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}>
+                <Botao tamanho="sm" onClick={() => setSelecao(null)}>
+                  <span className="size-1.5 rounded-full bg-destaque" />
+                  Voltar para agora
+                </Botao>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        <AvisoSituacao texto={seguindoAgora ? textoSituacao(momento) : null} />
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <section className="relative overflow-hidden rounded-3xl border border-borda bg-surface p-3 shadow-cartao sm:p-5">
+            <div className="overflow-x-auto">
+              <div className="min-w-[620px] sm:min-w-[560px]">
+                {ocupacao.isLoading ? (
+                  <EsqueletoPlanta />
+                ) : ocupacao.isError && !ocupacao.data ? (
+                  <div className="grid aspect-[940/760] place-items-center text-center">
+                    <div>
+                      <p className="text-sm font-medium">Não foi possível carregar a ocupação.</p>
+                      <p className="mt-1 text-sm text-suave">{ocupacao.error.message}</p>
+                      <Botao className="mt-4" onClick={() => ocupacao.refetch()}>
+                        Tentar de novo
+                      </Botao>
+                    </div>
+                  </div>
+                ) : (
+                  <Planta
+                    estados={estados}
+                    turno={atual.turno}
+                    semExpediente={semExpediente}
+                    chaveAnimacao={`${atual.data}-${atual.turno}`}
+                    aoEscolher={setBaiaAberta}
+                  />
+                )}
+              </div>
+            </div>
+            <div className="mt-2 flex items-center justify-end gap-2 px-1 text-xs text-suave">
+              {ocupacao.isFetching && <Spinner className="size-3" />}
+              {ocupacao.dataUpdatedAt > 0 &&
+                `Atualizado às ${new Date(ocupacao.dataUpdatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`}
+            </div>
+          </section>
+
+          <aside className="space-y-4">
+            <section className="rounded-3xl border border-borda bg-surface p-5 shadow-cartao">
+              <div className="text-xs font-medium uppercase tracking-wide text-suave">Ocupação</div>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <motion.span key={ocupadas} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="text-4xl font-semibold tabular-nums tracking-tight">
+                  {ocupadas}
+                </motion.span>
+                <span className="text-suave">de {TOTAL_BAIAS} baias ocupadas</span>
+              </div>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-2">
+                <motion.div className="h-full rounded-full bg-destaque" animate={{ width: `${(ocupadas / TOTAL_BAIAS) * 100}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} />
+              </div>
+              <ul className="mt-5 space-y-2 text-sm">
+                <ItemLegenda cor="border border-borda-forte bg-surface" texto="Livre" />
+                <ItemLegenda cor="border-2 border-mestrado bg-mestrado-suave" texto="Mestrado" />
+                <ItemLegenda cor="border-2 border-doutorado bg-doutorado-suave" texto="Doutorado" />
+                <ItemLegenda cor="border-2 border-dashed border-destaque" texto="Sua baia" />
+              </ul>
+              <p className="mt-4 flex items-center gap-2 text-xs text-suave">
+                <span className="flex gap-1">
+                  {[0, 1, 2].map((i) => (
+                    <span key={i} className="size-1.5 rounded-full bg-suave" />
+                  ))}
+                </span>
+                Pontos na baia: manhã, tarde e noite do dia
+              </p>
+            </section>
+
+            <section className="rounded-3xl border border-borda bg-surface p-5 shadow-cartao">
+              <label htmlFor="busca" className="text-xs font-medium uppercase tracking-wide text-suave">
+                Encontrar pessoa
+              </label>
+              <div className="relative mt-2">
+                <IconeBusca className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-suave" />
+                <input id="busca" className={cx(classeInput, "pl-10 pr-9")} placeholder="Nome do discente" value={busca} onChange={(e) => setBusca(e.target.value)} />
+                {busca && (
+                  <button type="button" aria-label="Limpar busca" onClick={() => setBusca("")} className="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-suave hover:bg-surface-2">
+                    <IconeX className="size-3.5" />
+                  </button>
+                )}
+              </div>
+              <AnimatePresence>
+                {baiasBuscadas && (
+                  <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="mt-2 text-xs text-suave">
+                    {baiasBuscadas.size === 0 ? "Ninguém com esse nome neste semestre." : `Baia ${[...baiasBuscadas].sort((a, b) => a - b).join(", ")}`}
+                  </motion.p>
+                )}
+              </AnimatePresence>
+            </section>
+
+            {minhaReserva ? (
+              <motion.section layout className="rounded-3xl border border-destaque/30 bg-destaque-suave/50 p-5">
+                <div className="text-xs font-medium uppercase tracking-wide text-destaque">Sua baia</div>
+                <div className="mt-1 flex items-center gap-3">
+                  <span className="text-4xl font-semibold tracking-tight">{minhaReserva.baia}</span>
+                  <div className="min-w-0 text-sm">
+                    <div className="font-medium">{descreverTurnos(minhaReserva.turnos)}</div>
+                    <div className="truncate text-xs text-suave">{descreverRegra(minhaReserva.regra)}</div>
+                  </div>
+                </div>
+                <Botao tamanho="sm" className="mt-4 w-full" onClick={() => setMinhasAbertas(true)}>
+                  Ver minhas reservas
+                </Botao>
+              </motion.section>
+            ) : (
+              <section className="rounded-3xl border border-dashed border-borda-forte p-5 text-center">
+                <p className="text-sm font-medium">Você ainda não tem baia</p>
+                <p className="mt-1 text-xs text-suave">Toque numa baia livre ou use o botão abaixo.</p>
+                <Botao variante="primario" tamanho="sm" className="mt-3" onClick={() => abrirReserva({ turno: atual.turno })}>
+                  <IconeMais className="size-3.5" />
+                  Reservar baia
+                </Botao>
+              </section>
+            )}
+          </aside>
+        </div>
+      </main>
+
+      <PainelBaia
+        baia={baiaAberta}
+        data={atual.data}
+        turnoSelecionado={atual.turno}
+        diaLetivo={diaLetivo}
+        reservas={reservas}
+        usuario={usuario}
+        hoje={hoje}
+        aoFechar={() => setBaiaAberta(null)}
+        aoReservar={(baia, turno) => abrirReserva({ baia, turno })}
+      />
+      <ModalReserva
+        aberto={reservando !== null}
+        inicio={reservando ?? {}}
+        aoFechar={() => setReservando(null)}
+        aoReservar={() => setBusca("")}
+        usuario={usuario}
+        reservas={reservas}
+        hoje={hoje}
+      />
+      <MinhasReservas
+        aberto={minhasAbertas}
+        aoFechar={() => setMinhasAbertas(false)}
+        reservas={reservas}
+        usuario={usuario}
+        hoje={hoje}
+        aoNovaReserva={() => abrirReserva({ turno: atual.turno })}
+      />
+    </div>
+  );
+}
+
+function ItemLegenda({ cor, texto }: { cor: string; texto: string }) {
+  return (
+    <li className="flex items-center gap-2.5">
+      <span className={cx("h-4 w-6 rounded-md", cor)} />
+      {texto}
+    </li>
+  );
+}
+
+function EsqueletoPlanta() {
+  return (
+    <div className="relative aspect-[940/760] w-full">
+      {Array.from({ length: 21 }, (_, i) => (
+        <div
+          key={i}
+          className="absolute animate-pulse rounded-xl bg-surface-2"
+          style={{ left: `${12 + (i % 5) * 16}%`, top: `${8 + Math.floor(i / 5) * 18}%`, width: "13%", height: "10%", animationDelay: `${i * 60}ms` }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Cabecalho({ usuario, momento, aoReservar, aoMinhas }: { usuario: Usuario; momento: Momento; aoReservar: () => void; aoMinhas: () => void }) {
+  const turnoAgora = ehDiaLetivo(SEMESTRE, momento.hoje) ? momento.turnoAtual : null;
+  return (
+    <header className="sticky top-0 z-30 border-b border-borda bg-bg/80 backdrop-blur-xl">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
+        <Logo className="size-8 shrink-0" />
+        <div className="min-w-0">
+          <div className="truncate text-[15px] font-semibold leading-tight tracking-tight">{NOME_SALA}</div>
+          <div className="text-xs text-suave">Semestre {SEMESTRE.rotulo}</div>
+        </div>
+
+        <div className="ml-2 hidden items-center gap-2 rounded-full border border-borda bg-surface px-3 py-1.5 text-xs md:flex">
+          <span className="relative flex size-2">
+            {turnoAgora && <span className="absolute inline-flex size-full animate-ping rounded-full bg-mestrado opacity-60" />}
+            <span className={cx("relative inline-flex size-2 rounded-full", turnoAgora ? "bg-mestrado" : "bg-borda-forte")} />
+          </span>
+          <span className="text-suave">Agora</span>
+          <span className="font-medium">{turnoAgora ? TURNO_INFO[turnoAgora].rotulo : "Fora do horário"}</span>
+          <span className="tabular-nums text-suave">{formatarHora(momento.minutos)}</span>
+          {relogioSimulado && <span className="rounded-full bg-doutorado-suave px-1.5 text-[10px] font-medium text-doutorado">simulado</span>}
+        </div>
+
+        <div className="ml-auto flex items-center gap-2">
+          <div className="hidden sm:block">
+            <Botao variante="fantasma" onClick={aoMinhas}>
+              Minhas reservas
+            </Botao>
+          </div>
+          <Botao variante="primario" onClick={aoReservar} aria-label="Reservar baia">
+            <IconeMais />
+            <span className="hidden sm:inline">Reservar baia</span>
+          </Botao>
+          <MenuUsuario usuario={usuario} aoMinhas={aoMinhas} />
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function MenuUsuario({ usuario, aoMinhas }: { usuario: Usuario; aoMinhas: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const sair = useSair();
+  const cliente = useQueryClient();
+
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setAberto(false);
+    document.addEventListener("mousedown", fora);
+    return () => document.removeEventListener("mousedown", fora);
+  }, [aberto]);
+
+  const simular = (valor: string | null) => {
+    const p = new URLSearchParams(window.location.search);
+    p.delete("data");
+    p.delete("turno");
+    if (valor) p.set("agora", valor);
+    else p.delete("agora");
+    window.location.search = p.toString();
+  };
+
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setAberto((a) => !a)} aria-label="Conta" aria-expanded={aberto} className="cursor-pointer rounded-full ring-offset-2 ring-offset-bg transition hover:ring-2 hover:ring-borda-forte">
+        <Avatar nome={usuario.nome} />
+      </button>
+      <AnimatePresence>
+        {aberto && (
+          <motion.div
+            initial={{ opacity: 0, y: -6, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.97 }}
+            transition={{ duration: 0.15 }}
+            className="absolute right-0 top-12 w-72 origin-top-right rounded-2xl border border-borda bg-surface p-2 shadow-cartao"
+          >
+            <div className="flex items-center gap-3 px-3 py-2.5">
+              <Avatar nome={usuario.nome} />
+              <div className="min-w-0">
+                <div className="truncate text-sm font-medium">{usuario.nome}</div>
+                <div className="truncate text-xs text-suave">{usuario.email}</div>
+              </div>
+            </div>
+            <div className="px-3 pb-2">
+              <span className={cx("rounded-full px-2 py-0.5 text-[11px] font-medium", usuario.admin ? "bg-doutorado-suave text-doutorado" : "bg-mestrado-suave text-mestrado")}>
+                {usuario.admin ? "Administrador" : "Discente"}
+              </span>
+            </div>
+            <div className="my-1 h-px bg-borda" />
+            <ItemMenu
+              onClick={() => {
+                setAberto(false);
+                aoMinhas();
+              }}
+            >
+              Minhas reservas
+            </ItemMenu>
+            {modoDemonstracao && (
+              <>
+                <div className="my-1 h-px bg-borda" />
+                <div className="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wide text-suave">Demonstração</div>
+                <ItemMenu onClick={() => simular("2027-03-16T14:32")}>Simular terça 16/03 às 14:32</ItemMenu>
+                <ItemMenu onClick={() => simular("2027-03-16T23:10")}>Simular terça 16/03 às 23:10</ItemMenu>
+                {relogioSimulado && <ItemMenu onClick={() => simular(null)}>Usar o horário real</ItemMenu>}
+                <ItemMenu
+                  onClick={() => {
+                    mockRepositorio.restaurar();
+                    cliente.invalidateQueries({ queryKey: CHAVES.ocupacao });
+                    setAberto(false);
+                  }}
+                >
+                  Restaurar dados fictícios
+                </ItemMenu>
+              </>
+            )}
+            <div className="my-1 h-px bg-borda" />
+            <ItemMenu onClick={() => sair.mutate()}>Sair</ItemMenu>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function ItemMenu({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="block w-full cursor-pointer rounded-xl px-3 py-2 text-left text-sm transition hover:bg-surface-2">
+      {children}
+    </button>
+  );
+}

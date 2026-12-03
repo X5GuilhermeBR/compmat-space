@@ -1,0 +1,92 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { INTERVALO_ATUALIZACAO_MS, SEMESTRE } from "../config/app";
+import { repositorio } from "../data";
+import { EVENTO_SESSAO_EXPIRADA } from "../data/repositorio";
+import { momentoPadrao, type Momento } from "../domain/calendario";
+import type { PedidoReserva } from "../domain/regras";
+import type { DataISO, Usuario } from "../domain/tipos";
+import { agora } from "./relogio";
+
+export const CHAVES = {
+  sessao: ["sessao"] as const,
+  ocupacao: ["ocupacao", SEMESTRE.id] as const,
+  usuarios: ["usuarios"] as const,
+};
+
+export function useSessao() {
+  const cliente = useQueryClient();
+  // Login do Google vencido no meio do uso: limpa os dados e volta para a tela de login.
+  useEffect(() => {
+    const expirar = () => {
+      cliente.removeQueries({ queryKey: CHAVES.ocupacao });
+      cliente.removeQueries({ queryKey: CHAVES.usuarios });
+      cliente.setQueryData(CHAVES.sessao, null);
+    };
+    window.addEventListener(EVENTO_SESSAO_EXPIRADA, expirar);
+    return () => window.removeEventListener(EVENTO_SESSAO_EXPIRADA, expirar);
+  }, [cliente]);
+  return useQuery({ queryKey: CHAVES.sessao, queryFn: () => repositorio.sessaoAtual(), staleTime: Infinity });
+}
+
+export function useEntrar() {
+  const cliente = useQueryClient();
+  return useMutation({
+    /** `credencial`: o e-mail escolhido na demonstração ou o ID token do Google no modo apps-script. */
+    mutationFn: ({ credencial, nome }: { credencial: string; nome?: string }) => repositorio.entrar(credencial, nome),
+    onSuccess: (usuario) => {
+      cliente.removeQueries({ queryKey: CHAVES.ocupacao });
+      cliente.setQueryData<Usuario | null>(CHAVES.sessao, usuario);
+    },
+  });
+}
+
+export function useSair() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: () => repositorio.sair(),
+    onSuccess: () => {
+      cliente.clear();
+      cliente.setQueryData(CHAVES.sessao, null);
+    },
+  });
+}
+
+export function useOcupacao() {
+  return useQuery({
+    queryKey: CHAVES.ocupacao,
+    queryFn: () => repositorio.ocupacao(),
+    refetchInterval: INTERVALO_ATUALIZACAO_MS,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useUsuariosHabilitados(ativo: boolean) {
+  return useQuery({ queryKey: CHAVES.usuarios, queryFn: () => repositorio.usuariosHabilitados(), enabled: ativo, staleTime: 60_000 });
+}
+
+export function useReservar() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (pedido: PedidoReserva) => repositorio.reservar(pedido),
+    onSettled: () => cliente.invalidateQueries({ queryKey: CHAVES.ocupacao }),
+  });
+}
+
+export function useCancelar() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, datas }: { id: string; datas?: DataISO[] }) => repositorio.cancelar(id, datas),
+    onSettled: () => cliente.invalidateQueries({ queryKey: CHAVES.ocupacao }),
+  });
+}
+
+/** Momento atual na sala, recalculado a cada 15 s. */
+export function useAgora(): Momento {
+  const [momento, setMomento] = useState(() => momentoPadrao(SEMESTRE, agora()));
+  useEffect(() => {
+    const id = setInterval(() => setMomento(momentoPadrao(SEMESTRE, agora())), 15_000);
+    return () => clearInterval(id);
+  }, []);
+  return momento;
+}

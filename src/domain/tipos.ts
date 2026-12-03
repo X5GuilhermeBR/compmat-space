@@ -1,0 +1,83 @@
+export const TURNOS = ["manha", "tarde", "noite"] as const;
+export type Turno = (typeof TURNOS)[number];
+
+export const TURNO_INFO: Record<Turno, { rotulo: string; inicio: number; fim: number; horario: string }> = {
+  manha: { rotulo: "Manhã", inicio: 8 * 60, fim: 12 * 60, horario: "08h – 12h" },
+  tarde: { rotulo: "Tarde", inicio: 12 * 60, fim: 18 * 60, horario: "12h – 18h" },
+  noite: { rotulo: "Noite", inicio: 18 * 60, fim: 22 * 60, horario: "18h – 22h" },
+};
+
+export const NIVEIS = ["mestrado", "doutorado"] as const;
+export type Nivel = (typeof NIVEIS)[number];
+
+export const NIVEL_ROTULO: Record<Nivel, string> = {
+  mestrado: "Mestrado",
+  doutorado: "Doutorado",
+};
+
+/** 0 = domingo … 6 = sábado, igual a Date#getUTCDay. */
+export type DiaSemana = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+export const DIA_SEMANA_CURTO: Record<DiaSemana, string> = {
+  0: "Dom",
+  1: "Seg",
+  2: "Ter",
+  3: "Qua",
+  4: "Qui",
+  5: "Sex",
+  6: "Sáb",
+};
+
+/** Datas sempre no formato YYYY-MM-DD, no fuso da sala. */
+export type DataISO = string;
+
+export type Regra =
+  | { modo: "unico"; data: DataISO }
+  | { modo: "avulsas"; datas: DataISO[] }
+  | { modo: "periodo"; inicio: DataISO; fim: DataISO }
+  | { modo: "semana"; inicio: DataISO; fim: DataISO; diasSemana: DiaSemana[] }
+  | { modo: "intervalo"; inicio: DataISO; fim: DataISO; intervalo: number };
+
+export type ModoRegra = Regra["modo"];
+
+export const MODO_ROTULO: Record<ModoRegra, string> = {
+  unico: "Dia único",
+  avulsas: "Datas avulsas",
+  periodo: "Período",
+  semana: "Dias da semana",
+  intervalo: "A cada N dias",
+};
+
+export interface Reserva {
+  id: string;
+  semestre: string;
+  baia: number;
+  nomeDiscente: string;
+  nivel: Nivel;
+  orientador?: string;
+  /** Só vem preenchido para o próprio discente ou para admin. */
+  emailDiscente?: string;
+  criadoPor?: string;
+  turnos: Turno[];
+  regra: Regra;
+  excecoes: DataISO[];
+  status: "ativa" | "cancelada";
+  criadoEm: string;
+  atualizadoEm: string;
+}
+
+export interface Usuario {
+  email: string;
+  nome: string;
+  habilitado: boolean;
+  admin: boolean;
+}
+
+export interface Semestre {
+  id: string;
+  rotulo: string;
+  inicio: DataISO;
+  fim: DataISO;
+  diasLetivos: DiaSemana[];
+  feriados: { data: DataISO; descricao: string }[];
+}
