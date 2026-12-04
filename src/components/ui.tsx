@@ -155,20 +155,28 @@ export function Dialogo({
   );
 }
 
+/** Link extra no aviso, como "Google Agenda". */
+export interface AcaoToast {
+  rotulo: string;
+  href: string;
+}
+
 interface Toast {
   id: number;
   texto: string;
   tipo: "sucesso" | "erro";
+  acoes?: AcaoToast[];
 }
 
-const ToastContexto = createContext<(texto: string, tipo?: Toast["tipo"]) => void>(() => {});
+const ToastContexto = createContext<(texto: string, tipo?: Toast["tipo"], acoes?: AcaoToast[]) => void>(() => {});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const mostrar = useCallback((texto: string, tipo: Toast["tipo"] = "sucesso") => {
+  const mostrar = useCallback((texto: string, tipo: Toast["tipo"] = "sucesso", acoes?: AcaoToast[]) => {
     const id = Date.now() + Math.random();
-    setToasts((t) => [...t, { id, texto, tipo }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4200);
+    setToasts((t) => [...t, { id, texto, tipo, acoes }]);
+    // com links, o aviso fica mais tempo para dar tempo de tocar
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), acoes?.length ? 10000 : 4200);
   }, []);
   return (
     <ToastContexto.Provider value={mostrar}>
@@ -182,12 +190,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               initial={{ opacity: 0, y: 16, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.96 }}
-              className="pointer-events-auto flex items-center gap-2.5 rounded-2xl border border-borda bg-surface px-4 py-3 text-sm font-medium shadow-cartao"
+              className="pointer-events-auto rounded-2xl border border-borda bg-surface px-4 py-3 text-sm font-medium shadow-cartao"
             >
-              <span className={cx("grid size-5 place-items-center rounded-full text-white", t.tipo === "sucesso" ? "bg-mestrado" : "bg-perigo")}>
-                {t.tipo === "sucesso" ? <IconeCheck className="size-3" /> : "!"}
-              </span>
-              {t.texto}
+              <div className="flex items-center gap-2.5">
+                <span className={cx("grid size-5 shrink-0 place-items-center rounded-full text-white", t.tipo === "sucesso" ? "bg-mestrado" : "bg-perigo")}>
+                  {t.tipo === "sucesso" ? <IconeCheck className="size-3" /> : "!"}
+                </span>
+                {t.texto}
+              </div>
+              {t.acoes?.length ? (
+                <div className="mt-2.5 flex flex-wrap gap-2 pl-7">
+                  {t.acoes.map((a) => (
+                    <BotaoAgenda key={a.href} rotulo={a.rotulo} href={a.href} className="h-9 text-xs" />
+                  ))}
+                </div>
+              ) : null}
             </motion.div>
           ))}
         </AnimatePresence>
@@ -295,6 +312,38 @@ export function Avatar({
     );
   }
   return <span className={cx("grid shrink-0 place-items-center rounded-full font-semibold", cores[cor], tamanhos[tamanho])}>{texto}</span>;
+}
+
+/** Link para criar o evento no Google Agenda, com cara de botão. */
+export function BotaoAgenda({ rotulo, href, className }: { rotulo: string; href: string; className?: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cx(
+        "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-destaque/30 bg-destaque-suave px-3.5 text-sm font-semibold text-destaque transition hover:border-destaque/60 hover:brightness-95 active:scale-[0.98]",
+        className,
+      )}
+    >
+      <span className="flex items-center gap-1">
+        <IconeMais className="size-4" />
+        <IconeGoogleAgenda className="size-5" />
+      </span>
+      {rotulo}
+    </a>
+  );
+}
+
+/** Ícone no estilo do Google Agenda (calendário com o "31"). */
+export function IconeGoogleAgenda({ className = "size-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <rect x="2.5" y="3.5" width="19" height="18" rx="3" fill="#fff" stroke="#4285F4" strokeWidth="1.5" />
+      <path d="M2.5 6.5a3 3 0 0 1 3-3h13a3 3 0 0 1 3 3V9h-19z" fill="#4285F4" />
+      <text x="12" y="18.6" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#1A73E8" fontFamily="Inter, Arial, sans-serif">31</text>
+    </svg>
+  );
 }
 
 export function IconeX({ className = "size-4" }: { className?: string }) {

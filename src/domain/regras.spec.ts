@@ -71,6 +71,26 @@ describe("planejarReserva", () => {
     expect(codigoDoErro(() => planejar(pedido(), ana, [atual]))).toBe("outra-baia");
   });
 
+  it("limits a student to two active bookings", () => {
+    const duas = [
+      reservaDe(ana, { id: "r_1", turnos: ["manha"], regra: { modo: "unico", data: "2027-03-02" } }),
+      reservaDe(ana, { id: "r_2", turnos: ["noite"], regra: { modo: "unico", data: "2027-03-04" } }),
+    ];
+    expect(codigoDoErro(() => planejar(pedido(), ana, duas))).toBe("limite-reservas");
+    expect(() => planejar(pedido(), ana, duas)).toThrow(/2 reservas ativas/);
+    // uma delas só tem dias que já passaram: não conta
+    const umaPassada = [duas[0], reservaDe(ana, { id: "r_3", turnos: ["noite"], regra: { modo: "unico", data: "2027-02-26" } })];
+    expect(planejar(pedido(), ana, umaPassada).datas).toHaveLength(4);
+  });
+
+  it("does not limit admins", () => {
+    const duas = [
+      reservaDe(admin, { id: "r_1", turnos: ["manha"], regra: { modo: "unico", data: "2027-03-02" } }),
+      reservaDe(admin, { id: "r_2", turnos: ["noite"], regra: { modo: "unico", data: "2027-03-04" } }),
+    ];
+    expect(planejar(pedido({ emailDiscente: admin.email }), admin, duas).datas).toHaveLength(4);
+  });
+
   it("allows more days on the same desk", () => {
     const atual = reservaDe(ana, { turnos: ["manha"] });
     expect(planejar(pedido(), ana, [atual]).datas).toHaveLength(4);

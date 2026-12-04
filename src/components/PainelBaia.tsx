@@ -37,7 +37,7 @@ export function PainelBaia({
       aberto={baia !== null}
       aoFechar={aoFechar}
       lado="direita"
-      titulo={<span className="text-2xl">Baia {baia}</span>}
+      titulo={<span className="text-2xl">Mesa {baia}</span>}
       subtitulo={<span className="inline-block first-letter:uppercase">{formatarDataExtenso(data)}</span>}
     >
       {baia !== null && (
@@ -59,7 +59,7 @@ export function PainelBaia({
               </motion.div>
             ))}
           {diaLetivo && !podeReservarAqui && minhaBaia !== null && (
-            <p className="px-1 pt-1 text-xs text-suave">Você usa a baia {minhaBaia} neste semestre. Cada discente usa uma única baia.</p>
+            <p className="px-1 pt-1 text-xs text-suave">Você usa a mesa {minhaBaia} neste semestre. Cada discente usa uma única mesa.</p>
           )}
         </div>
       )}

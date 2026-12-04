@@ -17,6 +17,9 @@ export const DOMINIOS_PERMITIDOS = ["gmail.com"];
 
 export const NOME_SALA = "COMPMAT Space";
 
+/** Endereço que vai no campo "local" dos eventos do Google Agenda. */
+export const LOCAL_SALA = "Universidade do Estado do Rio de Janeiro, R. São Francisco Xavier, 524 - Maracanã, Rio de Janeiro - RJ, 20550-013, Brasil";
+
 /** "mock" guarda tudo no navegador; "apps-script" usa a planilha pelo Apps Script. */
 export const MODO_DADOS = import.meta.env.VITE_MODO_DADOS || "mock";
 

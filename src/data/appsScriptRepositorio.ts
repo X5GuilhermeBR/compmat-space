@@ -8,7 +8,7 @@ const CHAVE_TOKEN = "mapa-baias:token-google:v1";
 /** Margem antes do `exp` do token para considerá-lo vencido e pedir um novo login. */
 const MARGEM_EXPIRACAO_MS = 60_000;
 
-const CODIGOS: CodigoErro[] = ["nao-habilitado", "sem-permissao", "discente-inexistente", "dados-invalidos", "sem-datas", "outra-baia", "conflito"];
+const CODIGOS: CodigoErro[] = ["nao-habilitado", "sem-permissao", "discente-inexistente", "dados-invalidos", "sem-datas", "outra-baia", "limite-reservas", "conflito"];
 
 type RespostaApi<T> = { ok: true; dados: T } | { ok: false; erro: { codigo: string; mensagem: string; conflitos?: Conflito[] } };
 

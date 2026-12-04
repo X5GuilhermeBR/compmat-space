@@ -4,9 +4,10 @@ import { SEMESTRE } from "../config/app";
 import { formatarDataCurta } from "../domain/datas";
 import { datasFuturas, descreverRegra, descreverTurnos } from "../domain/reservas";
 import type { DataISO, Reserva, Usuario } from "../domain/tipos";
+import { linksDaReserva } from "../lib/agenda";
 import { useCancelar } from "../lib/consultas";
 import { CalendarioSemestre } from "./CalendarioSemestre";
-import { Botao, cx, Dialogo, IconeMais, useToast } from "./ui";
+import { Botao, BotaoAgenda, cx, Dialogo, IconeMais, useToast } from "./ui";
 
 export function MinhasReservas({
   aberto,
@@ -40,10 +41,10 @@ export function MinhasReservas({
         {minhas.length === 0 && (
           <div className="rounded-2xl border border-dashed border-borda-forte p-8 text-center">
             <p className="text-sm font-medium">Você ainda não tem reserva</p>
-            <p className="mt-1 text-sm text-suave">Escolha uma baia e os dias que vai usar no semestre.</p>
+            <p className="mt-1 text-sm text-suave">Escolha uma mesa e os dias que vai usar no semestre.</p>
             <Botao variante="primario" className="mt-4" onClick={aoNovaReserva}>
               <IconeMais />
-              Reservar baia
+              Reservar mesa
             </Botao>
           </div>
         )}
@@ -93,6 +94,12 @@ function CartaoReserva({ reserva, hoje }: { reserva: Reserva; hoje: DataISO }) {
         </div>
       </div>
 
+      <div className="mt-4 grid gap-2">
+        {linksDaReserva(reserva.baia, reserva.turnos, futuras).map((a) => (
+          <BotaoAgenda key={a.href} rotulo={a.rotulo} href={a.href} className="w-full" />
+        ))}
+      </div>
+
       <AnimatePresence mode="wait" initial={false}>
         {modo === "normal" && (
           <motion.div key="n" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-4 flex gap-2">
@@ -108,7 +115,7 @@ function CartaoReserva({ reserva, hoje }: { reserva: Reserva; hoje: DataISO }) {
           <motion.div key="t" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="mt-4 overflow-hidden">
             <div className="rounded-xl bg-perigo-suave p-3">
               <p className="text-xs">
-                Cancelar os {futuras.length} dias futuros da baia {reserva.baia}? Dias que já passaram ficam no histórico.
+                Cancelar os {futuras.length} dias futuros da mesa {reserva.baia}? Dias que já passaram ficam no histórico.
               </p>
               <div className="mt-2 flex gap-2">
                 <Botao tamanho="sm" variante="perigo" className="bg-perigo text-white" carregando={cancelar.isPending} onClick={() => executar()}>

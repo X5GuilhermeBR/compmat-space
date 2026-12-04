@@ -26,7 +26,7 @@ export function Login() {
         <Logo className="mx-auto h-10" />
         <h1 className="mt-5 text-2xl font-semibold tracking-tight">{NOME_SALA}</h1>
         <p className="mt-1.5 text-sm text-suave">{SEMESTRE.rotulo}</p>
-        <p className="mt-6 text-sm leading-relaxed text-suave">Reserve sua baia agora e garanta seu lugar na sala durante todo o semestre.</p>
+        <p className="mt-6 text-sm leading-relaxed text-suave">Reserve sua mesa agora e garanta seu lugar na sala durante todo o semestre.</p>
         {modoDemonstracao ? (
           <Botao variante="secundario" className="mt-6 h-12 w-full text-[15px]" onClick={() => setEscolhendo(true)}>
             <IconeGoogle />

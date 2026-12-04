@@ -1,5 +1,5 @@
 /**
- * Mapa de Baias · API em Google Apps Script sobre a Google Planilha.
+ * Mapa de Mesas · API em Google Apps Script sobre a Google Planilha.
  *
  * Abas: `usuarios`, `reservas`, `config`, `feriados` e `orientadores` (crie as que faltam rodando `setup()`).
  * Publicação: Implantar → Nova implantação → App da Web, executar como "Eu", acesso "Qualquer pessoa".
@@ -24,6 +24,8 @@ var NIVEIS = ["mestrado", "doutorado"];
 var MODOS = ["unico", "avulsas", "periodo", "semana", "intervalo"];
 /** Igual a src/config/planta.ts: baias de 1 a 21. */
 var TOTAL_BAIAS = 21;
+/** Quantas reservas com dias pela frente cada discente pode ter ao mesmo tempo. Administradores não têm limite. */
+var MAX_RESERVAS_ATIVAS = 2;
 
 var COLUNAS = {
   usuarios: ["email", "nome_google", "habilitado", "admin", "criado_em", "ultimo_acesso", "foto"],
@@ -364,7 +366,7 @@ function validarPedido(p) {
   if (typeof p.emailDiscente !== "string" || !p.emailDiscente) throw invalido("Informe o discente.");
   if (p.nomeDiscente !== undefined && typeof p.nomeDiscente !== "string") throw invalido("Nome do discente inválido.");
   if (p.orientador !== undefined && p.orientador !== null && typeof p.orientador !== "string") throw invalido("Orientador inválido.");
-  if (typeof p.baia !== "number") throw invalido("Baia inexistente.");
+  if (typeof p.baia !== "number") throw invalido("Mesa inexistente.");
   if (!Array.isArray(p.turnos) || !p.turnos.every(function (t) { return TURNOS.indexOf(t) >= 0; })) throw invalido("Turno inválido.");
 
   var r = p.regra;
@@ -525,7 +527,7 @@ function planejarReserva(pedido, ctx) {
   if (!discente || !discente.habilitado) throw erro("discente-inexistente", "Só é possível reservar para usuários cadastrados e liberados.");
   if (!pedido.nomeDiscente.trim()) throw erro("dados-invalidos", "Informe o nome do discente.");
   if (NIVEIS.indexOf(pedido.nivel) < 0) throw erro("dados-invalidos", "Informe se é mestrado ou doutorado.");
-  if (pedido.baia !== Math.floor(pedido.baia) || pedido.baia < 1 || pedido.baia > TOTAL_BAIAS) throw erro("dados-invalidos", "Baia inexistente.");
+  if (pedido.baia !== Math.floor(pedido.baia) || pedido.baia < 1 || pedido.baia > TOTAL_BAIAS) throw erro("dados-invalidos", "Mesa inexistente.");
   if (!pedido.turnos.length) throw erro("dados-invalidos", "Escolha pelo menos um turno.");
 
   var daRegra = expandirRegra(pedido.regra, sem);
@@ -534,10 +536,18 @@ function planejarReserva(pedido, ctx) {
   });
   if (!futuras.length) throw erro("sem-datas", "Essa regra não tem nenhum dia letivo a partir de hoje.");
 
+  // Limite de reservas com dias pela frente por discente (administradores não têm limite).
+  var ativas = ctx.reservas.filter(function (r) {
+    return r.emailDiscente === pedido.emailDiscente && datasFuturas(r, sem, hoje).length > 0;
+  });
+  if (!autor.admin && ativas.length >= MAX_RESERVAS_ATIVAS) {
+    throw erro("limite-reservas", "Você já tem " + MAX_RESERVAS_ATIVAS + " reservas ativas, o máximo por pessoa. Cancele uma em Minhas reservas para fazer outra.");
+  }
+
   var baiaAtual = baiaDoDiscente(ctx.reservas, pedido.emailDiscente, sem, hoje);
   if (baiaAtual !== null && baiaAtual !== pedido.baia) {
     var quem = pedido.emailDiscente === autor.email ? "Você já usa" : discente.nome + " já usa";
-    throw erro("outra-baia", quem + " a baia " + baiaAtual + " neste semestre. Cada discente usa uma única baia.");
+    throw erro("outra-baia", quem + " a mesa " + baiaAtual + " neste semestre. Cada discente usa uma única mesa.");
   }
 
   var lista = conflitos({ baia: pedido.baia, turnos: pedido.turnos, datas: futuras }, ctx.reservas, sem);
@@ -551,7 +561,7 @@ function planejarReserva(pedido, ctx) {
       return { data: c.data, turno: c.turno, reserva: filtrarPrivacidade([c.reserva], autor)[0] };
     });
   };
-  if (!datas.length) throw erro("conflito", "Todas as datas escolhidas já estão ocupadas nessa baia.", conflitosVisiveis());
+  if (!datas.length) throw erro("conflito", "Todas as datas escolhidas já estão ocupadas nessa mesa.", conflitosVisiveis());
   if (ocupadas.length && !pedido.aceitarParcial) {
     throw erro("conflito", ocupadas.length + " " + (ocupadas.length === 1 ? "data já está ocupada" : "datas já estão ocupadas") + ".", conflitosVisiveis());
   }

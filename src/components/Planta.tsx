@@ -86,7 +86,7 @@ export function Planta({
         viewBox={`0 0 ${PLANTA.largura} ${PLANTA.altura}`}
         className={cx("h-auto w-full select-none transition-opacity duration-500", semExpediente && "opacity-35")}
         role="group"
-        aria-label="Planta da sala com as baias"
+        aria-label="Planta da sala com as mesas"
       >
         {/* parede da sala, contornando o recorte do canto superior esquerdo (que fica do lado de fora) */}
         <path d={contorno} fill="var(--surface-2)" fillOpacity="0.55" stroke="var(--border-strong)" strokeWidth="2" strokeLinejoin="round" />
@@ -216,7 +216,7 @@ export function Planta({
             className="pointer-events-none absolute z-10 hidden w-max max-w-60 -translate-x-1/2 -translate-y-[calc(100%+14px)] rounded-xl border border-borda bg-surface px-3 py-2 text-xs shadow-cartao sm:block"
             style={{ left: dica.x, top: dica.y }}
           >
-            <div className="font-semibold">Baia {dica.baia}</div>
+            <div className="font-semibold">Mesa {dica.baia}</div>
             {estadoDica?.ocupante ? (
               <>
                 <div className="mt-0.5">{estadoDica.ocupante.nomeDiscente}</div>
@@ -260,8 +260,8 @@ function Baia({
   useEffect(() => setFotoFalhou(false), [ocupante?.fotoDiscente]);
   const cor = CORES[ocupante ? ocupante.nivel : "livre"];
   const rotulo = ocupante
-    ? `Baia ${numero}, ocupada por ${ocupante.nomeDiscente}, ${NIVEL_ROTULO[ocupante.nivel]}`
-    : `Baia ${numero}, livre de ${TURNO_INFO[turno].rotulo.toLowerCase()}`;
+    ? `Mesa ${numero}, ocupada por ${ocupante.nomeDiscente}, ${NIVEL_ROTULO[ocupante.nivel]}`
+    : `Mesa ${numero}, livre de ${TURNO_INFO[turno].rotulo.toLowerCase()}`;
 
   return (
     <motion.g

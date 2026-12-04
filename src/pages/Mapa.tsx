@@ -227,7 +227,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
           <aside className="space-y-4">
             {minhaReserva ? (
               <motion.section layout className="rounded-3xl border border-destaque/30 bg-destaque-suave/50 p-5">
-                <div className="text-xs font-medium uppercase tracking-wide text-destaque">Sua baia</div>
+                <div className="text-xs font-medium uppercase tracking-wide text-destaque">Sua mesa</div>
                 <div className="mt-1 flex items-center gap-3">
                   <span className="text-4xl font-semibold tracking-tight">{minhaReserva.baia}</span>
                   <div className="min-w-0 text-sm">
@@ -241,11 +241,11 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
               </motion.section>
             ) : (
               <section className="rounded-3xl border border-dashed border-borda-forte p-5 text-center">
-                <p className="text-sm font-medium">Você ainda não tem baia</p>
-                <p className="mt-1 text-xs text-suave">Toque numa baia livre ou use o botão abaixo.</p>
+                <p className="text-sm font-medium">Você ainda não tem mesa</p>
+                <p className="mt-1 text-xs text-suave">Toque numa mesa livre ou use o botão abaixo.</p>
                 <Botao variante="primario" tamanho="sm" className="mt-3" onClick={() => abrirReserva({ turno: atual.turno })}>
                   <IconeMais className="size-3.5" />
-                  Reservar baia
+                  Reservar mesa
                 </Botao>
               </section>
             )}
@@ -255,7 +255,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
                 <motion.span key={ocupadas} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="text-4xl font-semibold tabular-nums tracking-tight">
                   {ocupadas}
                 </motion.span>
-                <span className="text-suave">de {TOTAL_BAIAS} baias ocupadas</span>
+                <span className="text-suave">de {TOTAL_BAIAS} mesas ocupadas</span>
               </div>
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-2">
                 <motion.div className="h-full rounded-full bg-destaque" animate={{ width: `${(ocupadas / TOTAL_BAIAS) * 100}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} />
@@ -264,7 +264,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
                 <ItemLegenda cor="border border-borda-forte bg-surface" texto="Livre" />
                 <ItemLegenda cor="border-2 border-mestrado bg-mestrado-suave" texto="Mestrado" />
                 <ItemLegenda cor="border-2 border-doutorado bg-doutorado-suave" texto="Doutorado" />
-                <ItemLegenda cor="border-2 border-dashed border-destaque" texto="Sua baia" />
+                <ItemLegenda cor="border-2 border-dashed border-destaque" texto="Sua mesa" />
               </ul>
               <p className="mt-4 flex items-center gap-2 text-xs text-suave">
                 <span className="flex gap-1">
@@ -292,7 +292,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
               <AnimatePresence>
                 {baiasBuscadas && (
                   <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="mt-2 text-xs text-suave">
-                    {baiasBuscadas.size === 0 ? "Ninguém com esse nome neste semestre." : `Baia ${[...baiasBuscadas].sort((a, b) => a - b).join(", ")}`}
+                    {baiasBuscadas.size === 0 ? "Ninguém com esse nome neste semestre." : `Mesa ${[...baiasBuscadas].sort((a, b) => a - b).join(", ")}`}
                   </motion.p>
                 )}
               </AnimatePresence>
@@ -328,7 +328,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
             </span>
           }
         >
-          <p className="mb-3 text-xs text-suave">Arraste para o lado para ver a sala inteira. Toque numa baia para ver os detalhes.</p>
+          <p className="mb-3 text-xs text-suave">Arraste para o lado para ver a sala inteira. Toque numa mesa para ver os detalhes.</p>
           <div className="-mx-6 overflow-x-auto px-6 pb-2">
             <div className="w-[640px]">{planta}</div>
           </div>
@@ -429,7 +429,7 @@ function QuemEstaAqui({
                           {r.nomeDiscente}
                           {r.emailDiscente === usuario.email && <span className="ml-1.5 text-xs text-destaque">(você)</span>}
                         </span>
-                        <span className="shrink-0 rounded-md bg-surface-2 px-1.5 py-0.5 text-xs tabular-nums text-suave">Baia {r.baia}</span>
+                        <span className="shrink-0 rounded-md bg-surface-2 px-1.5 py-0.5 text-xs tabular-nums text-suave">Mesa {r.baia}</span>
                       </button>
                     </li>
                   ))}
@@ -517,9 +517,9 @@ function Cabecalho({ usuario, aoReservar, aoMinhas }: { usuario: Usuario; aoRese
               Minhas reservas
             </Botao>
           </div>
-          <Botao variante="primario" onClick={aoReservar} aria-label="Reservar baia">
+          <Botao variante="primario" onClick={aoReservar} aria-label="Reservar mesa">
             <IconeMais />
-            <span className="hidden sm:inline">Reservar baia</span>
+            <span className="hidden sm:inline">Reservar mesa</span>
           </Botao>
           <MenuUsuario usuario={usuario} aoMinhas={aoMinhas} />
         </div>

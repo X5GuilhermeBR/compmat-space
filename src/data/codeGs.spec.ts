@@ -268,6 +268,20 @@ describe("apps-script/Code.gs", () => {
       expect(chamar("reservar", ana, { pedido: pedido({ regra: { modo: "unico", data: "2027-03-18" } }) }).ok).toBe(true);
     });
 
+    it("limits a student to two active bookings, but not an admin", () => {
+      const { chamar, usuario } = montar();
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      expect(chamar("reservar", ana, { pedido: pedido() }).ok).toBe(true);
+      expect(chamar("reservar", ana, { pedido: pedido({ regra: { modo: "unico", data: "2027-03-18" } }) }).ok).toBe(true);
+      const terceira = chamar("reservar", ana, { pedido: pedido({ regra: { modo: "unico", data: "2027-03-19" } }) });
+      expect(terceira.erro.codigo).toBe("limite-reservas");
+      expect(terceira.erro.mensagem).toMatch(/2 reservas ativas/);
+
+      const admin = usuario("coordenacao.ppg@gmail.com", "Coordenação", { admin: true });
+      const paraAdmin = (data: string) => chamar("reservar", admin, { pedido: pedido({ emailDiscente: "coordenacao.ppg@gmail.com", baia: 9, regra: { modo: "unico", data } }) });
+      expect([paraAdmin("2027-03-17").ok, paraAdmin("2027-03-18").ok, paraAdmin("2027-03-19").ok]).toEqual([true, true, true]);
+    });
+
     it("lets only admins book for others, and only for enabled users", () => {
       const { chamar, usuario, abas } = montar();
       const ana = usuario("ana.souza@gmail.com", "Ana Souza");

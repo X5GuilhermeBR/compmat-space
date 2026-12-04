@@ -1,5 +1,5 @@
 import { NUMEROS_BAIAS } from "../config/planta";
-import { conflitos, baiaDoDiscente, datasDaReserva, datasFuturas, expandirRegra, type Conflito } from "./reservas";
+import { conflitos, baiaDoDiscente, datasDaReserva, datasFuturas, expandirRegra, reservasAtivasDe, type Conflito } from "./reservas";
 import { NIVEIS, type DataISO, type Nivel, type Regra, type Reserva, type Semestre, type Turno, type Usuario } from "./tipos";
 
 export interface PedidoReserva {
@@ -21,7 +21,13 @@ export type CodigoErro =
   | "dados-invalidos"
   | "sem-datas"
   | "outra-baia"
+  | "limite-reservas"
   | "conflito";
+
+/** Quantas reservas com dias pela frente cada discente pode ter ao mesmo tempo. Administradores não têm limite. */
+export const MAX_RESERVAS_ATIVAS = 2;
+
+export const MENSAGEM_LIMITE = `Você já tem ${MAX_RESERVAS_ATIVAS} reservas ativas, o máximo por pessoa. Cancele uma em Minhas reservas para fazer outra.`;
 
 export class ErroRegra extends Error {
   constructor(
@@ -68,17 +74,21 @@ export function planejarReserva(pedido: PedidoReserva, ctx: Contexto): PlanoRese
   }
   if (!pedido.nomeDiscente.trim()) throw new ErroRegra("dados-invalidos", "Informe o nome do discente.");
   if (!NIVEIS.includes(pedido.nivel)) throw new ErroRegra("dados-invalidos", "Informe se é mestrado ou doutorado.");
-  if (!NUMEROS_BAIAS.includes(pedido.baia)) throw new ErroRegra("dados-invalidos", "Baia inexistente.");
+  if (!NUMEROS_BAIAS.includes(pedido.baia)) throw new ErroRegra("dados-invalidos", "Mesa inexistente.");
   if (!pedido.turnos.length) throw new ErroRegra("dados-invalidos", "Escolha pelo menos um turno.");
 
   const daRegra = expandirRegra(pedido.regra, semestre);
   const futuras = daRegra.filter((d) => d >= hoje);
   if (!futuras.length) throw new ErroRegra("sem-datas", "Essa regra não tem nenhum dia letivo a partir de hoje.");
 
+  if (!autor.admin && reservasAtivasDe(reservas, pedido.emailDiscente, semestre, hoje).length >= MAX_RESERVAS_ATIVAS) {
+    throw new ErroRegra("limite-reservas", MENSAGEM_LIMITE);
+  }
+
   const baiaAtual = baiaDoDiscente(reservas, pedido.emailDiscente, semestre, hoje);
   if (baiaAtual !== null && baiaAtual !== pedido.baia) {
     const quem = pedido.emailDiscente === autor.email ? "Você já usa" : `${discente.nome} já usa`;
-    throw new ErroRegra("outra-baia", `${quem} a baia ${baiaAtual} neste semestre. Cada discente usa uma única baia.`);
+    throw new ErroRegra("outra-baia", `${quem} a mesa ${baiaAtual} neste semestre. Cada discente usa uma única mesa.`);
   }
 
   const lista = conflitos({ baia: pedido.baia, turnos: pedido.turnos, datas: futuras }, reservas, semestre);
@@ -86,7 +96,7 @@ export function planejarReserva(pedido: PedidoReserva, ctx: Contexto): PlanoRese
   const datas = futuras.filter((d) => !ocupadasSet.has(d));
   const ocupadas = [...ocupadasSet].sort();
 
-  if (!datas.length) throw new ErroRegra("conflito", "Todas as datas escolhidas já estão ocupadas nessa baia.", lista);
+  if (!datas.length) throw new ErroRegra("conflito", "Todas as datas escolhidas já estão ocupadas nessa mesa.", lista);
   if (ocupadas.length && !pedido.aceitarParcial) {
     throw new ErroRegra("conflito", `${ocupadas.length} ${ocupadas.length === 1 ? "data já está ocupada" : "datas já estão ocupadas"}.`, lista);
   }

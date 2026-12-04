@@ -65,6 +65,11 @@ export function datasFuturas(reserva: Reserva, semestre: Semestre, hoje: DataISO
   return datasDaReserva(reserva, semestre).filter((d) => d >= hoje);
 }
 
+/** Reservas do discente que ainda têm dias a partir de hoje. */
+export function reservasAtivasDe(reservas: Reserva[], email: string, semestre: Semestre, hoje: DataISO): Reserva[] {
+  return reservas.filter((r) => r.emailDiscente === email && datasFuturas(r, semestre, hoje).length > 0);
+}
+
 /** A baia que o discente já usa no semestre, considerando só reservas com dias a partir de hoje. */
 export function baiaDoDiscente(reservas: Reserva[], email: string, semestre: Semestre, hoje: DataISO): number | null {
   const r = reservas.find((x) => x.emailDiscente === email && datasFuturas(x, semestre, hoje).length > 0);

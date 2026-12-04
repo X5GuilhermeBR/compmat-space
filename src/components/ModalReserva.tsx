@@ -3,9 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import { SEMESTRE } from "../config/app";
 import { NUMEROS_BAIAS } from "../config/planta";
 import { formatarDataCurta, diaSemana } from "../domain/datas";
-import { ErroRegra, planejarReserva, type PedidoReserva, type PlanoReserva } from "../domain/regras";
-import { baiaDoDiscente, conflitos, descreverRegra, descreverTurnos, expandirRegra } from "../domain/reservas";
+import { ErroRegra, MENSAGEM_LIMITE, MAX_RESERVAS_ATIVAS, planejarReserva, type PedidoReserva, type PlanoReserva } from "../domain/regras";
+import { baiaDoDiscente, conflitos, datasFuturas, descreverRegra, descreverTurnos, expandirRegra, reservasAtivasDe } from "../domain/reservas";
 import { MODO_ROTULO, NIVEL_ROTULO, TURNOS, TURNO_INFO, type DataISO, type DiaSemana, type ModoRegra, type Nivel, type Regra, type Reserva, type Turno, type Usuario } from "../domain/tipos";
+import { linksDaReserva } from "../lib/agenda";
 import { useOrientadores, useReservar, useUsuariosHabilitados } from "../lib/consultas";
 import { CalendarioSemestre } from "./CalendarioSemestre";
 import { Avatar, Botao, Campo, classeInput, cx, Dialogo, IconeCheck, Segmentado, useToast } from "./ui";
@@ -136,7 +137,9 @@ export function ModalReserva({
     return mapa;
   }, [reservas, turnos, datas]);
 
-  const passo1Ok = nome.trim().length > 1 && !!nivel && (!usuario.admin || !!email);
+  // discentes têm no máximo MAX_RESERVAS_ATIVAS reservas com dias pela frente; avisa antes de preencher tudo
+  const limiteAtingido = !usuario.admin && reservasAtivasDe(reservas, usuario.email, SEMESTRE, hoje).length >= MAX_RESERVAS_ATIVAS;
+  const passo1Ok = !limiteAtingido && nome.trim().length > 1 && !!nivel && (!usuario.admin || !!email);
   const passo2Ok = !!baia && turnos.length > 0 && datas.length > 0;
 
   const ir = (p: number) => {
@@ -151,7 +154,9 @@ export function ModalReserva({
     try {
       const r = await reservar.mutateAsync({ ...pedido, aceitarParcial: resultado.plano.ocupadas.length > 0 });
       const total = resultado.plano.datas.length;
-      toast(`Baia ${r.reserva.baia} reservada · ${total} ${total === 1 ? "dia" : "dias"}`);
+      // para a própria reserva, oferece colocar os turnos no Google Agenda
+      const agenda = r.reserva.emailDiscente === usuario.email ? linksDaReserva(r.reserva.baia, r.reserva.turnos, datasFuturas(r.reserva, SEMESTRE, hoje)) : undefined;
+      toast(`Mesa ${r.reserva.baia} reservada · ${total} ${total === 1 ? "dia" : "dias"}`, "sucesso", agenda);
       aoReservar(r.reserva.baia);
       aoFechar();
     } catch (e) {
@@ -168,7 +173,7 @@ export function ModalReserva({
       aberto={aberto}
       aoFechar={aoFechar}
       largura="max-w-xl"
-      titulo="Reservar baia"
+      titulo="Reservar mesa"
       subtitulo={<Etapas atual={passo} />}
       rodape={
         <div className="flex items-center justify-between gap-3">
@@ -183,7 +188,7 @@ export function ModalReserva({
             <div className="flex gap-2">
               <div className="hidden sm:block">
                 <Botao variante="secundario" onClick={() => ir(1)}>
-                  Escolher outra baia
+                  Escolher outra mesa
                 </Botao>
               </div>
               <Botao variante="primario" onClick={confirmar} carregando={reservar.isPending}>
@@ -210,6 +215,7 @@ export function ModalReserva({
         >
           {passo === 0 && (
             <>
+              {limiteAtingido && <Alerta tipo="aviso">{MENSAGEM_LIMITE}</Alerta>}
               {usuario.admin && (
                 <Campo rotulo="Reservar para" dica="Só usuários já cadastrados e liberados.">
                   <input className={cx(classeInput, "mb-2")} placeholder="Buscar por nome ou e-mail" value={buscaPessoa} onChange={(e) => setBuscaPessoa(e.target.value)} />
@@ -398,7 +404,7 @@ export function ModalReserva({
                 )}
               </motion.div>
 
-              <Campo rotulo="Baia" dica={baiaTravada ? `${email === usuario.email ? "Você já usa" : `${nome || "Essa pessoa"} já usa`} a baia ${baiaTravada} neste semestre.` : "Os números em vermelho já têm dias ocupados nesses turnos."}>
+              <Campo rotulo="Mesa" dica={baiaTravada ? `${email === usuario.email ? "Você já usa" : `${nome || "Essa pessoa"} já usa`} a mesa ${baiaTravada} neste semestre.` : "Os números em vermelho já têm dias ocupados nesses turnos."}>
                 <div className="grid grid-cols-7 gap-1.5">
                   {NUMEROS_BAIAS.map((n) => {
                     const ativo = baia === n;
@@ -433,7 +439,7 @@ export function ModalReserva({
           {passo === 2 && pedido && (
             <>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-surface-2/60 p-4">
-                <Info rotulo="Baia" valor={String(pedido.baia)} grande />
+                <Info rotulo="Mesa" valor={String(pedido.baia)} grande />
                 <Info rotulo="Discente" valor={`${pedido.nomeDiscente} · ${NIVEL_ROTULO[pedido.nivel]}`} />
                 <Info rotulo="Turnos" valor={descreverTurnos(pedido.turnos)} />
                 <Info rotulo="Quando" valor={descreverRegra(pedido.regra)} />
@@ -448,8 +454,8 @@ export function ModalReserva({
                       <strong>
                         {resultado.plano.ocupadas.length} {resultado.plano.ocupadas.length === 1 ? "data indisponível" : "datas indisponíveis"}
                       </strong>{" "}
-                      nessa baia: {resultado.plano.ocupadas.slice(0, 6).map(formatarDataCurta).join(", ")}
-                      {resultado.plano.ocupadas.length > 6 && ` e mais ${resultado.plano.ocupadas.length - 6}`}. Você pode reservar só as livres ou escolher outra baia.
+                      nessa mesa: {resultado.plano.ocupadas.slice(0, 6).map(formatarDataCurta).join(", ")}
+                      {resultado.plano.ocupadas.length > 6 && ` e mais ${resultado.plano.ocupadas.length - 6}`}. Você pode reservar só as livres ou escolher outra mesa.
                     </Alerta>
                   )}
                   <div>

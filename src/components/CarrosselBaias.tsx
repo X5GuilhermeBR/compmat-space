@@ -9,7 +9,7 @@ type Filtro = "todas" | "livres";
 
 /**
  * Versão para telefone da planta: as baias em ordem, num carrossel de duas linhas
- * que rola para o lado. Tocar numa baia abre o mesmo painel da planta.
+ * que rola para o lado. Tocar numa mesa abre o mesmo painel da planta.
  */
 export function CarrosselBaias({
   estados,
@@ -49,7 +49,7 @@ export function CarrosselBaias({
             semExpediente
           ) : (
             <>
-              <span className="font-semibold tabular-nums text-texto">{livres}</span> {livres === 1 ? "baia livre" : "baias livres"} · {TURNO_INFO[turno].rotulo.toLowerCase()}
+              <span className="font-semibold tabular-nums text-texto">{livres}</span> {livres === 1 ? "mesa livre" : "mesas livres"} · {TURNO_INFO[turno].rotulo.toLowerCase()}
             </>
           )}
         </p>
@@ -66,12 +66,12 @@ export function CarrosselBaias({
       </div>
 
       {numeros.length === 0 ? (
-        <p className="mt-3 rounded-2xl bg-surface-2 p-4 text-center text-sm text-suave">Nenhuma baia livre neste turno.</p>
+        <p className="mt-3 rounded-2xl bg-surface-2 p-4 text-center text-sm text-suave">Nenhuma mesa livre neste turno.</p>
       ) : (
         <div
           ref={trilho}
           role="list"
-          aria-label="Baias"
+          aria-label="Mesas"
           className="-mx-3 mt-3 grid snap-x snap-mandatory auto-cols-[minmax(8.5rem,44%)] grid-flow-col grid-rows-2 gap-2.5 overflow-x-auto scroll-px-4 px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {numeros.map((n, i) => (
@@ -79,7 +79,7 @@ export function CarrosselBaias({
           ))}
         </div>
       )}
-      {numeros.length > 4 && <p className="mt-1 text-center text-[11px] text-suave">Arraste para o lado para ver mais baias</p>}
+      {numeros.length > 4 && <p className="mt-1 text-center text-[11px] text-suave">Arraste para o lado para ver mais mesas</p>}
     </div>
   );
 }
@@ -111,7 +111,7 @@ function CartaoBaia({
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: estado?.esmaecida || desligado ? 0.4 : 1, y: 0 }}
       transition={{ delay: Math.min(indice, 10) * 0.02 }}
-      aria-label={`Baia ${numero}${ocupante ? `, ocupada por ${ocupante.nomeDiscente}` : ", livre"}`}
+      aria-label={`Mesa ${numero}${ocupante ? `, ocupada por ${ocupante.nomeDiscente}` : ", livre"}`}
       className={cx(
         "flex h-28 snap-start flex-col justify-between rounded-2xl p-3 text-left transition active:scale-[0.98]",
         nivel === "mestrado" && "border-2 border-mestrado bg-mestrado-suave",
@@ -140,7 +140,7 @@ function CartaoBaia({
       ) : (
         <div>
           <div className="text-sm font-medium text-suave">Livre</div>
-          <div className="text-[11px] text-destaque">{estado?.minha ? "Sua baia" : "Toque para reservar"}</div>
+          <div className="text-[11px] text-destaque">{estado?.minha ? "Sua mesa" : "Toque para reservar"}</div>
         </div>
       )}
     </motion.button>
