@@ -1,9 +1,10 @@
 import { DOMINIOS_PERMITIDOS, SEMESTRE } from "../config/app";
 import { momentoNaSala } from "../domain/datas";
+import { validarEstoque } from "../domain/estoque";
 import { cancelarReserva, ErroRegra, filtrarPrivacidade, planejarReserva, type PedidoReserva } from "../domain/regras";
-import { MAX_AVISOS, MAX_TEXTO_AVISO, type Aviso, type Reserva, type Usuario } from "../domain/tipos";
+import { MAX_AVISOS, MAX_TEXTO_AVISO, type Aviso, type ItemEstoque, type Reserva, type Usuario } from "../domain/tipos";
 import { agora } from "../lib/relogio";
-import { dadosIniciais, ORIENTADORES } from "./mock";
+import { dadosIniciais, estoqueInicial, ORIENTADORES } from "./mock";
 import type { Repositorio, ResultadoReserva } from "./repositorio";
 
 interface Banco {
@@ -11,6 +12,8 @@ interface Banco {
   reservas: Reserva[];
   /** Bancos salvos antes do mural não têm a lista. */
   avisos?: Aviso[];
+  /** Idem para o estoque da sala. */
+  estoque?: ItemEstoque[];
 }
 
 const CHAVE_BANCO = "mapa-baias:banco:v1";
@@ -158,6 +161,21 @@ export class MockRepositorio implements Repositorio {
     this.banco.avisos = this.banco.avisos.filter((a) => a.id !== id);
     this.salvar();
     return this.listaAvisos();
+  }
+
+  async estoque() {
+    await esperar(this.latenciaMs / 2);
+    this.autor();
+    return this.banco.estoque ?? estoqueInicial();
+  }
+
+  async salvarEstoque(itens: ItemEstoque[]) {
+    await esperar(this.latenciaMs / 2);
+    const validos = validarEstoque(itens);
+    if (!this.autor().admin) throw new ErroRegra("sem-permissao", "Só administradores atualizam o que tem na sala.");
+    this.banco.estoque = validos;
+    this.salvar();
+    return validos;
   }
 
   async orientadores() {

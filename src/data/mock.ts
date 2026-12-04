@@ -1,4 +1,4 @@
-import type { Aviso, Nivel, Regra, Reserva, Turno, Usuario } from "../domain/tipos";
+import type { Aviso, ItemEstoque, Nivel, Regra, Reserva, Turno, Usuario } from "../domain/tipos";
 
 /** Pessoas e reservas fictícias de 2027/1 para a demonstração. */
 
@@ -81,7 +81,7 @@ const SEM_RESERVA: Usuario[] = [
   { email: "pedro.henrique@gmail.com", nome: "Pedro Henrique", habilitado: true, admin: false },
 ];
 
-export function dadosIniciais(): { usuarios: Usuario[]; reservas: Reserva[]; avisos: Aviso[] } {
+export function dadosIniciais(): { usuarios: Usuario[]; reservas: Reserva[]; avisos: Aviso[]; estoque: ItemEstoque[] } {
   const criadoEm = "2027-02-20T12:00:00.000Z";
   const reservas: Reserva[] = SEMENTES.map((s, i) => ({
     id: `r_demo_${String(i + 1).padStart(2, "0")}`,
@@ -109,7 +109,15 @@ export function dadosIniciais(): { usuarios: Usuario[]; reservas: Reserva[]; avi
     },
     { id: "a_demo_2", texto: "A sala 6145 fica fechada para limpeza na sexta, 19/03, das 8h às 10h.", autor: "Secretaria do PPG", criadoEm: "2027-02-21T12:00:00.000Z" },
   ];
-  return { usuarios: [...ADMINS_DEMO, ...discentes, ...SEM_RESERVA, ...PENDENTES_DEMO], reservas, avisos };
+  return { usuarios: [...ADMINS_DEMO, ...discentes, ...SEM_RESERVA, ...PENDENTES_DEMO], reservas, avisos, estoque: estoqueInicial() };
+}
+
+/** Mesmas linhas com que a aba `estoque` nasce na planilha, com números de demonstração. */
+export function estoqueInicial(): ItemEstoque[] {
+  return [
+    { item: "Galões de água", quantidade: 3 },
+    { item: "Pacotes de café", quantidade: 1, observacao: "Mais café chega na segunda." },
+  ];
 }
 
 /** Contas sugeridas na tela de login simulada. */

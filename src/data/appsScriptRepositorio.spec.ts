@@ -173,6 +173,22 @@ describe("AppsScriptRepositorio", () => {
     await expect(repo.publicarAviso("Outro")).rejects.toMatchObject({ codigo: "limite-avisos" });
   });
 
+  it("reads the room stock", async () => {
+    const itens = [{ item: "Galões de água", quantidade: 2 }];
+    const { repo, corpoEnviado } = montar([respostaJson({ ok: true, dados: ana }), respostaJson({ ok: true, dados: itens })]);
+    await repo.entrar(valido);
+    expect(await repo.estoque()).toEqual(itens);
+    expect(corpoEnviado(1)).toEqual({ acao: "estoque", token: valido });
+  });
+
+  it("saves the room stock", async () => {
+    const itens = [{ item: "Café", quantidade: 4 }];
+    const { repo, corpoEnviado } = montar([respostaJson({ ok: true, dados: ana }), respostaJson({ ok: true, dados: itens })]);
+    await repo.entrar(valido);
+    expect(await repo.salvarEstoque(itens)).toEqual(itens);
+    expect(corpoEnviado(1)).toEqual({ acao: "salvarEstoque", token: valido, itens });
+  });
+
   it("sends the booking request and returns the server result", async () => {
     const pedido: PedidoReserva = {
       emailDiscente: ana.email,

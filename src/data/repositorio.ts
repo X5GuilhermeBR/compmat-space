@@ -1,5 +1,5 @@
 import type { PedidoReserva } from "../domain/regras";
-import type { Aviso, DataISO, Reserva, Usuario } from "../domain/tipos";
+import type { Aviso, DataISO, ItemEstoque, Reserva, Usuario } from "../domain/tipos";
 
 export interface ResultadoReserva {
   reserva: Reserva;
@@ -29,6 +29,10 @@ export interface Repositorio {
   publicarAviso(texto: string): Promise<Aviso>;
   /** Tira do mural e devolve o que sobrou. Só admin. */
   apagarAviso(id: string): Promise<Aviso[]>;
+  /** O que tem na sala agora (água, café...). O admin atualiza na planilha. */
+  estoque(): Promise<ItemEstoque[]>;
+  /** Troca a lista inteira e devolve como ficou. Só admin. */
+  salvarEstoque(itens: ItemEstoque[]): Promise<ItemEstoque[]>;
   /** Lista fechada de orientadores. Vazia quando a coordenação ainda não cadastrou nenhum (campo livre). */
   orientadores(): Promise<string[]>;
   reservar(pedido: PedidoReserva): Promise<ResultadoReserva>;

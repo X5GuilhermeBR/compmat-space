@@ -17,7 +17,8 @@ import { Avatar, Botao, classeInput, cx, Dialogo, IconeBusca, IconeMais, IconeX,
 import { CarrosselBaias } from "../components/CarrosselBaias";
 import { GerenciarUsuarios } from "../components/GerenciarUsuarios";
 import { GerenciarMural, MuralAvisos } from "../components/MuralAvisos";
-import { CHAVES, useAgora, useAvisos, useOcupacao, useSair, useTodosUsuarios } from "../lib/consultas";
+import { PainelSala } from "../components/PainelSala";
+import { CHAVES, useAgora, useAvisos, useEstoque, useOcupacao, useSair, useTodosUsuarios } from "../lib/consultas";
 import { relogioSimulado } from "../lib/relogio";
 
 interface Selecao {
@@ -79,6 +80,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
   const [usuariosAbertos, setUsuariosAbertos] = useState(false);
   const [muralAberto, setMuralAberto] = useState(false);
   const avisos = useAvisos();
+  const estoque = useEstoque();
   const telaEstreita = useTelaEstreita();
 
   useEffect(() => escreverUrl(selecao), [selecao]);
@@ -226,6 +228,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
                 onClick={() => {
                   ocupacao.refetch();
                   avisos.refetch();
+                  estoque.refetch();
                 }}
                 disabled={ocupacao.isFetching}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-borda px-2.5 py-1 font-medium text-texto transition hover:bg-surface-2 disabled:cursor-default disabled:opacity-60"
@@ -261,32 +264,36 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
                 </Botao>
               </section>
             )}
-            <section className="rounded-3xl border border-borda bg-surface p-5 shadow-cartao">
-              <div className="text-xs font-medium uppercase tracking-wide text-suave">Ocupação</div>
-              <div className="mt-1 flex items-baseline gap-1.5">
-                <motion.span key={ocupadas} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="text-4xl font-semibold tabular-nums tracking-tight">
-                  {ocupadas}
-                </motion.span>
-                <span className="text-suave">de {TOTAL_BAIAS} mesas ocupadas</span>
-              </div>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-2">
-                <motion.div className="h-full rounded-full bg-destaque" animate={{ width: `${(ocupadas / TOTAL_BAIAS) * 100}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} />
-              </div>
-              <ul className="mt-5 space-y-2 text-sm">
-                <ItemLegenda cor="border border-borda-forte bg-surface" texto="Livre" />
-                <ItemLegenda cor="border-2 border-mestrado bg-mestrado-suave" texto="Mestrado" />
-                <ItemLegenda cor="border-2 border-doutorado bg-doutorado-suave" texto="Doutorado" />
-                <ItemLegenda cor="border-2 border-dashed border-destaque" texto="Sua mesa" />
-              </ul>
-              <p className="mt-4 flex items-center gap-2 text-xs text-suave">
-                <span className="flex gap-1">
-                  {[0, 1, 2].map((i) => (
-                    <span key={i} className="size-1.5 rounded-full bg-suave" />
-                  ))}
-                </span>
-                Pontos na baia: manhã, tarde e noite do dia
-              </p>
-            </section>
+            <PainelSala
+              usuario={usuario}
+              ocupacao={
+                <>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <motion.span key={ocupadas} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="text-4xl font-semibold tabular-nums tracking-tight">
+                      {ocupadas}
+                    </motion.span>
+                    <span className="text-suave">de {TOTAL_BAIAS} mesas ocupadas</span>
+                  </div>
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-2">
+                    <motion.div className="h-full rounded-full bg-destaque" animate={{ width: `${(ocupadas / TOTAL_BAIAS) * 100}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} />
+                  </div>
+                  <ul className="mt-5 space-y-2 text-sm">
+                    <ItemLegenda cor="border border-borda-forte bg-surface" texto="Livre" />
+                    <ItemLegenda cor="border-2 border-mestrado bg-mestrado-suave" texto="Mestrado" />
+                    <ItemLegenda cor="border-2 border-doutorado bg-doutorado-suave" texto="Doutorado" />
+                    <ItemLegenda cor="border-2 border-dashed border-destaque" texto="Sua mesa" />
+                  </ul>
+                  <p className="mt-4 flex items-center gap-2 text-xs text-suave">
+                    <span className="flex gap-1">
+                      {[0, 1, 2].map((i) => (
+                        <span key={i} className="size-1.5 rounded-full bg-suave" />
+                      ))}
+                    </span>
+                    Pontos na mesa: manhã, tarde e noite do dia
+                  </p>
+                </>
+              }
+            />
 
             <section className="rounded-3xl border border-borda bg-surface p-5 shadow-cartao">
               <label htmlFor="busca" className="text-xs font-medium uppercase tracking-wide text-suave">

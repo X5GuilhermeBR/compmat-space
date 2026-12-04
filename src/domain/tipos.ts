@@ -98,6 +98,14 @@ export interface Aviso {
   criadoEm: string;
 }
 
+/** Algo que a sala tem (galões de água, pacotes de café), contado pelo admin na planilha. */
+export interface ItemEstoque {
+  item: string;
+  /** null quando a célula está vazia ou não é um número. */
+  quantidade: number | null;
+  observacao?: string;
+}
+
 /** O mural mostra no máximo 3 avisos, de até 280 caracteres. */
 export const MAX_AVISOS = 3;
 export const MAX_TEXTO_AVISO = 280;

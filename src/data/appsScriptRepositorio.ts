@@ -1,6 +1,6 @@
 import { ErroRegra, type CodigoErro, type PedidoReserva } from "../domain/regras";
 import type { Conflito } from "../domain/reservas";
-import type { Aviso, DataISO, Reserva, Usuario } from "../domain/tipos";
+import type { Aviso, DataISO, ItemEstoque, Reserva, Usuario } from "../domain/tipos";
 import type { Repositorio, ResultadoReserva } from "./repositorio";
 
 const CHAVE_TOKEN = "mapa-baias:token-google:v1";
@@ -188,6 +188,14 @@ export class AppsScriptRepositorio implements Repositorio {
 
   apagarAviso(id: string): Promise<Aviso[]> {
     return this.chamar<Aviso[]>("apagarAviso", { id });
+  }
+
+  estoque(): Promise<ItemEstoque[]> {
+    return this.chamar<ItemEstoque[]>("estoque");
+  }
+
+  salvarEstoque(itens: ItemEstoque[]): Promise<ItemEstoque[]> {
+    return this.chamar<ItemEstoque[]>("salvarEstoque", { itens });
   }
 
   orientadores(): Promise<string[]> {

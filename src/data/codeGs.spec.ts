@@ -24,6 +24,10 @@ class AbaFalsa {
         }
         return intervalo;
       },
+      clearContent: () => {
+        for (let i = 0; i < nLinhas; i++) for (let j = 0; j < nColunas; j++) if (this.linhas[linha - 1 + i]) this.linhas[linha - 1 + i][coluna - 1 + j] = "";
+        return intervalo;
+      },
       setFontWeight: () => intervalo,
       setNumberFormat: () => intervalo,
     };
@@ -142,7 +146,7 @@ const pedido = (extra: Record<string, unknown> = {}) => ({
 describe("apps-script/Code.gs", () => {
   it("setup creates the sheets with headers, config and holidays", () => {
     const { abas } = montar();
-    expect([...abas.keys()]).toEqual(["usuarios", "reservas", "config", "feriados", "orientadores", "avisos"]);
+    expect([...abas.keys()]).toEqual(["usuarios", "reservas", "config", "feriados", "orientadores", "avisos", "estoque"]);
     expect(abas.get("usuarios")!.linhas[0]).toContain("foto");
     expect(abas.get("reservas")!.linhas[0]).toContain("excecoes");
     expect(abas.get("config")!.objetos().find((c) => c.chave === "dominios")?.valor).toBe("gmail.com");
@@ -435,6 +439,60 @@ describe("apps-script/Code.gs", () => {
       expect(chamar("habilitar", admin, { email: "coordenacao.ppg@gmail.com", habilitado: false }).erro.codigo).toBe("sem-permissao");
       expect(chamar("habilitar", admin, { email: "ninguem@gmail.com", habilitado: true }).erro.codigo).toBe("discente-inexistente");
       expect(chamar("habilitar", admin, { email: "zeca@gmail.com", habilitado: "sim" }).erro.codigo).toBe("dados-invalidos");
+    });
+  });
+
+  describe("estoque da sala", () => {
+    it("creates the tab with water and coffee at zero and reads what the admin types", () => {
+      const { chamar, usuario, abas } = montar();
+      abas.delete("estoque");
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      expect(chamar("estoque", ana).dados).toEqual([
+        { item: "Galões de água", quantidade: 0 },
+        { item: "Pacotes de café", quantidade: 0 },
+      ]);
+
+      const aba = abas.get("estoque")!;
+      aba.linhas[1][1] = "3 galões";
+      aba.linhas[2][1] = "";
+      aba.linhas[2][2] = "Chega na segunda";
+      aba.appendRow(["Copos", "50", ""]);
+      expect(chamar("estoque", ana).dados).toEqual([
+        { item: "Galões de água", quantidade: 3 },
+        { item: "Pacotes de café", quantidade: null, observacao: "Chega na segunda" },
+        { item: "Copos", quantidade: 50 },
+      ]);
+    });
+
+    it("lets admins replace the whole list", () => {
+      const { chamar, usuario, abas } = montar();
+      const admin = usuario("coordenacao.ppg@gmail.com", "Coordenação", { admin: true });
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      const itens = [
+        { item: " Galões de água ", quantidade: 5 },
+        { item: "=Copos", quantidade: null, observacao: "Acabaram ontem" },
+      ];
+      expect(chamar("salvarEstoque", ana, { itens }).erro.codigo).toBe("sem-permissao");
+      expect(chamar("salvarEstoque", admin, { itens: [{ item: "", quantidade: 1 }] }).erro.codigo).toBe("dados-invalidos");
+      expect(chamar("salvarEstoque", admin, { itens: [{ item: "Café", quantidade: -1 }] }).erro.codigo).toBe("dados-invalidos");
+      expect(chamar("salvarEstoque", admin, { itens: [{ item: "Café", quantidade: 1.5 }] }).erro.codigo).toBe("dados-invalidos");
+      expect(chamar("salvarEstoque", admin, { itens: [{ item: "Café", quantidade: 1 }, { item: "café", quantidade: 2 }] }).erro.codigo).toBe("dados-invalidos");
+
+      const salvos = [
+        { item: "Galões de água", quantidade: 5 },
+        { item: "=Copos", quantidade: null, observacao: "Acabaram ontem" },
+      ];
+      expect(chamar("salvarEstoque", admin, { itens }).dados).toEqual(salvos);
+      expect(chamar("estoque", ana).dados).toEqual(salvos);
+      expect(abas.get("estoque")!.linhas).toHaveLength(3);
+      expect(abas.get("estoque")!.linhas[2][0]).toBe("'=Copos");
+      expect(chamar("salvarEstoque", admin, { itens: [] }).dados).toEqual([]);
+    });
+
+    it("is only for enabled users", () => {
+      const { chamar, usuario } = montar();
+      const pendente = usuario("novo@gmail.com", "Novo", { habilitado: false });
+      expect(chamar("estoque", pendente).erro.codigo).toBe("nao-habilitado");
     });
   });
 

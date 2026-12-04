@@ -5,7 +5,7 @@ import { repositorio } from "../data";
 import { EVENTO_SESSAO_EXPIRADA } from "../data/repositorio";
 import { momentoPadrao, type Momento } from "../domain/calendario";
 import type { PedidoReserva } from "../domain/regras";
-import type { DataISO, Usuario } from "../domain/tipos";
+import type { DataISO, ItemEstoque, Usuario } from "../domain/tipos";
 import { agora } from "./relogio";
 
 export const CHAVES = {
@@ -15,6 +15,7 @@ export const CHAVES = {
   orientadores: ["orientadores"] as const,
   todosUsuarios: ["todosUsuarios"] as const,
   avisos: ["avisos"] as const,
+  estoque: ["estoque"] as const,
 };
 
 export function useSessao() {
@@ -76,6 +77,19 @@ export function useUsuariosHabilitados(ativo: boolean) {
 /** Mural da tela inicial. Como a ocupação, só recarrega no "Atualizar" ou ao abrir a página. */
 export function useAvisos() {
   return useQuery({ queryKey: CHAVES.avisos, queryFn: () => repositorio.avisos(), staleTime: Infinity });
+}
+
+/** O que tem na sala. Só recarrega no "Atualizar" ou ao abrir a página. */
+export function useEstoque() {
+  return useQuery({ queryKey: CHAVES.estoque, queryFn: () => repositorio.estoque(), staleTime: Infinity });
+}
+
+export function useSalvarEstoque() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (itens: ItemEstoque[]) => repositorio.salvarEstoque(itens),
+    onSuccess: (itens) => cliente.setQueryData(CHAVES.estoque, itens),
+  });
 }
 
 export function usePublicarAviso() {

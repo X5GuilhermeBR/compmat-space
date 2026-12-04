@@ -108,6 +108,22 @@ describe("MockRepositorio rules shared with the Apps Script", () => {
     await expect(repo.definirHabilitado("coordenacao.ppg@gmail.com", false)).rejects.toMatchObject({ codigo: "sem-permissao" });
   });
 
+  it("shows the room stock to signed-in users", async () => {
+    const repo = new MockRepositorio(0);
+    await repo.entrar("ana.souza@gmail.com");
+    const itens = await repo.estoque();
+    expect(itens.map((i) => i.item)).toEqual(["Galões de água", "Pacotes de café"]);
+  });
+
+  it("lets only admins save the room stock", async () => {
+    const repo = new MockRepositorio(0);
+    await repo.entrar("ana.souza@gmail.com");
+    await expect(repo.salvarEstoque([{ item: "Café", quantidade: 1 }])).rejects.toMatchObject({ codigo: "sem-permissao" });
+    await repo.entrar("coordenacao.ppg@gmail.com");
+    expect(await repo.salvarEstoque([{ item: " Café ", quantidade: 4 }])).toEqual([{ item: "Café", quantidade: 4 }]);
+    expect(await repo.estoque()).toEqual([{ item: "Café", quantidade: 4 }]);
+  });
+
   it("keeps the mural to three notices published by admins", async () => {
     const repo = new MockRepositorio(0);
     await repo.entrar("ana.souza@gmail.com");

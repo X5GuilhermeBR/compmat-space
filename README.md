@@ -83,6 +83,8 @@ O `setup` não apaga nada: rodar de novo só cria as abas que faltarem.
 
 A aba `avisos` guarda o **mural** da tela inicial (até 3 avisos de texto, até 280 caracteres). Ela é criada sozinha no primeiro uso, então planilhas antigas não precisam rodar o `setup` de novo. Quem é admin publica e apaga pelo app: menu da foto → **Mural de avisos** (ou o botão "Gerenciar" no próprio mural).
 
+A aba `estoque` diz **o que tem na sala**, mostrado na segunda página do cartão de ocupação. Ela nasce com "Galões de água" e "Pacotes de café" zerados; quem é admin atualiza pelo **lápis** no próprio cartão (quantidades com − e +, nomes, observações, adicionar e remover itens) ou direto na planilha. Na água, um galão conta sempre como em uso: 5 aparece como "1 em uso + 4 em estoque". Zero aparece como "Acabou"; "Acabando" quando sobra só um (na água, só o galão em uso). A terceira página é o Pix: para trocar o QR code de exemplo, substitua `src/assets/pix-qrcode.svg`.
+
 ### 3. Criar o OAuth Client ID
 
 No [Google Cloud Console](https://console.cloud.google.com/):

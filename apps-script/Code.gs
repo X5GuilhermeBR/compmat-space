@@ -1,14 +1,14 @@
 /**
  * Mapa de Mesas · API em Google Apps Script sobre a Google Planilha.
  *
- * Abas: `usuarios`, `reservas`, `config`, `feriados`, `orientadores` e `avisos` (crie as que faltam rodando `setup()`;
- * a de avisos também é criada sozinha no primeiro uso).
+ * Abas: `usuarios`, `reservas`, `config`, `feriados`, `orientadores`, `avisos` e `estoque` (crie as que faltam rodando
+ * `setup()`; as de avisos e estoque também são criadas sozinhas no primeiro uso).
  * Publicação: Implantar → Nova implantação → App da Web, executar como "Eu", acesso "Qualquer pessoa".
  * Propriedade do script obrigatória: GOOGLE_CLIENT_ID (o mesmo VITE_GOOGLE_CLIENT_ID da página).
  * Opcional: PLANILHA_ID, quando o script não estiver vinculado à planilha.
  *
  * Toda chamada é um POST com `Content-Type: text/plain` e corpo JSON:
- *   { "acao": "eu" | "ocupacao" | "usuarios" | "todosUsuarios" | "habilitar" | "avisos" | "publicarAviso" | "apagarAviso"
+ *   { "acao": "eu" | "ocupacao" | "usuarios" | "todosUsuarios" | "habilitar" | "avisos" | "publicarAviso" | "apagarAviso" | "estoque" | "salvarEstoque"
  *            | "orientadores" | "reservar" | "cancelar",
  *     "token": "<ID token do Google>", ... }
  * Resposta: { "ok": true, "dados": ... } ou { "ok": false, "erro": { "codigo", "mensagem", "conflitos"? } }.
@@ -57,6 +57,21 @@ var COLUNAS = {
   feriados: ["data", "descricao"],
   orientadores: ["nome"],
   avisos: ["id", "texto", "criado_por", "nome_autor", "criado_em"],
+  estoque: ["item", "quantidade", "observacao"],
+};
+
+/** Igual a src/domain/estoque.ts. */
+var MAX_ITENS_ESTOQUE = 8;
+var MAX_NOME_ITEM = 40;
+var MAX_OBS_ITEM = 80;
+var MAX_QUANTIDADE = 999;
+
+/** Linhas com que a aba nasce. O admin muda as quantidades direto na planilha. */
+var LINHAS_PADRAO = {
+  estoque: [
+    ["Galões de água", "0", ""],
+    ["Pacotes de café", "0", ""],
+  ],
 };
 
 /** Mural da tela inicial: até 3 avisos de texto, publicados por admins. */
@@ -145,6 +160,8 @@ function executar(corpo) {
     avisos: acaoAvisos,
     publicarAviso: acaoPublicarAviso,
     apagarAviso: acaoApagarAviso,
+    estoque: acaoEstoque,
+    salvarEstoque: acaoSalvarEstoque,
     orientadores: acaoOrientadores,
     reservar: acaoReservar,
     cancelar: acaoCancelar,
@@ -397,6 +414,8 @@ function garantirAba(nome) {
   var colunas = COLUNAS[nome];
   sheet.getRange(1, 1, 1, colunas.length).setValues([colunas]).setFontWeight("bold");
   sheet.setFrozenRows(1);
+  var padrao = LINHAS_PADRAO[nome];
+  if (padrao) sheet.getRange(2, 1, padrao.length, colunas.length).setValues(padrao);
 }
 
 /** Avisos do mais novo para o mais antigo. */
@@ -453,6 +472,68 @@ function acaoApagarAviso(corpo, id) {
     tabela.sheet.deleteRow(linha.numero);
     return lerAvisos();
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// O que tem na sala (água, café...): o admin atualiza pelo app (lápis) ou direto na aba `estoque`
+// ---------------------------------------------------------------------------------------------
+
+function acaoEstoque(_corpo, id) {
+  exigirHabilitado(id);
+  return lerEstoque();
+}
+
+/** Valida a lista inteira que o admin mandou. Igual a validarEstoque em src/domain/estoque.ts. */
+function validarEstoque(itens) {
+  if (!Array.isArray(itens)) throw erro("dados-invalidos", "Lista de itens inválida.");
+  if (itens.length > MAX_ITENS_ESTOQUE) throw erro("dados-invalidos", "No máximo " + MAX_ITENS_ESTOQUE + " itens.");
+  var vistos = {};
+  return itens.map(function (bruto) {
+    var item = String((bruto && bruto.item) || "").trim();
+    var observacao = String((bruto && bruto.observacao) || "").trim();
+    var q = bruto ? bruto.quantidade : null;
+    if (!item) throw erro("dados-invalidos", "Dê um nome a cada item.");
+    if (item.length > MAX_NOME_ITEM) throw erro("dados-invalidos", "O nome do item pode ter no máximo " + MAX_NOME_ITEM + " caracteres.");
+    if (observacao.length > MAX_OBS_ITEM) throw erro("dados-invalidos", "A observação pode ter no máximo " + MAX_OBS_ITEM + " caracteres.");
+    if (q !== null && (typeof q !== "number" || q % 1 !== 0 || q < 0 || q > MAX_QUANTIDADE)) throw erro("dados-invalidos", "Quantidade de \"" + item + "\" inválida.");
+    var chave = item.toLowerCase();
+    if (vistos[chave]) throw erro("dados-invalidos", "\"" + item + "\" aparece duas vezes.");
+    vistos[chave] = true;
+    return { item: item, quantidade: q, observacao: observacao || undefined };
+  });
+}
+
+/** Troca o conteúdo da aba pela lista do admin, na ordem em que veio. */
+function acaoSalvarEstoque(corpo, id) {
+  var itens = validarEstoque(corpo.itens);
+  return comTrava(function () {
+    var autor = exigirHabilitado(id);
+    if (!autor.admin) throw erro("sem-permissao", "Só administradores atualizam o que tem na sala.");
+    garantirAba("estoque");
+    var tabela = lerTabela("estoque");
+    var ultima = tabela.sheet.getLastRow();
+    // Limpa em vez de apagar as linhas: o Sheets não deixa apagar todas as que não estão congeladas.
+    if (ultima >= 2) tabela.sheet.getRange(2, 1, ultima - 1, tabela.cabecalho.length).clearContent();
+    if (itens.length) {
+      var linhas = itens.map(function (it) {
+        return montarLinha(tabela.cabecalho, { item: it.item, quantidade: it.quantidade === null ? "" : it.quantidade, observacao: it.observacao || "" });
+      });
+      tabela.sheet.getRange(2, 1, linhas.length, tabela.cabecalho.length).setValues(linhas);
+    }
+    return lerEstoque();
+  });
+}
+
+function lerEstoque() {
+  garantirAba("estoque");
+  return lerTabela("estoque")
+    .linhas.filter(function (l) {
+      return l.valores.item;
+    })
+    .map(function (l) {
+      var n = parseInt(String(l.valores.quantidade || "").replace(/\D+/g, ""), 10);
+      return { item: l.valores.item, quantidade: isNaN(n) ? null : n, observacao: l.valores.observacao || undefined };
+    });
 }
 
 function exigirHabilitado(id) {
@@ -984,6 +1065,7 @@ function setup() {
       sheet.getRange(2, 1, linhas.length, 3).setValues(linhas);
     }
     if (nome === "feriados") sheet.getRange(2, 1, FERIADOS_PADRAO.length, 2).setValues(FERIADOS_PADRAO);
+    if (LINHAS_PADRAO[nome]) sheet.getRange(2, 1, LINHAS_PADRAO[nome].length, colunas.length).setValues(LINHAS_PADRAO[nome]);
   });
   var padrao = ss.getSheetByName("Página1") || ss.getSheetByName("Sheet1");
   if (padrao && padrao.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(padrao);
