@@ -15,7 +15,8 @@ import { PainelBaia } from "../components/PainelBaia";
 import { Planta, type EstadoBaia } from "../components/Planta";
 import { Avatar, Botao, classeInput, cx, Dialogo, IconeBusca, IconeMais, IconeX, Logo, Spinner, useTelaEstreita } from "../components/ui";
 import { CarrosselBaias } from "../components/CarrosselBaias";
-import { CHAVES, useAgora, useOcupacao, useSair } from "../lib/consultas";
+import { GerenciarUsuarios } from "../components/GerenciarUsuarios";
+import { CHAVES, useAgora, useOcupacao, useSair, useTodosUsuarios } from "../lib/consultas";
 import { relogioSimulado } from "../lib/relogio";
 
 interface Selecao {
@@ -74,6 +75,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
   const [reservando, setReservando] = useState<InicioReserva | null>(null);
   const [minhasAbertas, setMinhasAbertas] = useState(false);
   const [plantaAberta, setPlantaAberta] = useState(false);
+  const [usuariosAbertos, setUsuariosAbertos] = useState(false);
   const telaEstreita = useTelaEstreita();
 
   useEffect(() => escreverUrl(selecao), [selecao]);
@@ -133,6 +135,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
         usuario={usuario}
         aoReservar={() => abrirReserva({ turno: atual.turno })}
         aoMinhas={() => setMinhasAbertas(true)}
+        aoUsuarios={() => setUsuariosAbertos(true)}
       />
 
       <main className="mx-auto max-w-7xl space-y-4 px-4 pt-4 sm:px-6">
@@ -354,6 +357,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
         reservas={reservas}
         hoje={hoje}
       />
+      {usuario.admin && <GerenciarUsuarios aberto={usuariosAbertos} aoFechar={() => setUsuariosAbertos(false)} usuario={usuario} />}
       <MinhasReservas
         aberto={minhasAbertas}
         aoFechar={() => setMinhasAbertas(false)}
@@ -493,7 +497,17 @@ function EsqueletoPlanta() {
   );
 }
 
-function Cabecalho({ usuario, aoReservar, aoMinhas }: { usuario: Usuario; aoReservar: () => void; aoMinhas: () => void }) {
+function Cabecalho({
+  usuario,
+  aoReservar,
+  aoMinhas,
+  aoUsuarios,
+}: {
+  usuario: Usuario;
+  aoReservar: () => void;
+  aoMinhas: () => void;
+  aoUsuarios: () => void;
+}) {
   return (
     <header className="sticky top-0 z-30 border-b border-borda bg-bg/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
@@ -521,14 +535,17 @@ function Cabecalho({ usuario, aoReservar, aoMinhas }: { usuario: Usuario; aoRese
             <IconeMais />
             <span className="hidden sm:inline">Reservar mesa</span>
           </Botao>
-          <MenuUsuario usuario={usuario} aoMinhas={aoMinhas} />
+          <MenuUsuario usuario={usuario} aoMinhas={aoMinhas} aoUsuarios={aoUsuarios} />
         </div>
       </div>
     </header>
   );
 }
 
-function MenuUsuario({ usuario, aoMinhas }: { usuario: Usuario; aoMinhas: () => void }) {
+function MenuUsuario({ usuario, aoMinhas, aoUsuarios }: { usuario: Usuario; aoMinhas: () => void; aoUsuarios: () => void }) {
+  // admins veem quantas pessoas esperam liberação (bolinha na foto e no item do menu)
+  const todos = useTodosUsuarios(usuario.admin);
+  const pendentes = (todos.data ?? []).filter((u) => !u.habilitado).length;
   const [aberto, setAberto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const sair = useSair();
@@ -552,8 +569,13 @@ function MenuUsuario({ usuario, aoMinhas }: { usuario: Usuario; aoMinhas: () => 
 
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setAberto((a) => !a)} aria-label="Conta" aria-expanded={aberto} className="cursor-pointer rounded-full ring-offset-2 ring-offset-bg transition hover:ring-2 hover:ring-borda-forte">
+      <button type="button" onClick={() => setAberto((a) => !a)} aria-label="Conta" aria-expanded={aberto} className="relative cursor-pointer rounded-full ring-offset-2 ring-offset-bg transition hover:ring-2 hover:ring-borda-forte">
         <Avatar nome={usuario.nome} foto={usuario.foto} />
+        {pendentes > 0 && (
+          <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-destaque text-[9px] font-bold text-white ring-2 ring-bg" aria-label={`${pendentes} pendentes`}>
+            {pendentes}
+          </span>
+        )}
       </button>
       <AnimatePresence>
         {aberto && (
@@ -585,6 +607,19 @@ function MenuUsuario({ usuario, aoMinhas }: { usuario: Usuario; aoMinhas: () => 
             >
               Minhas reservas
             </ItemMenu>
+            {usuario.admin && (
+              <ItemMenu
+                onClick={() => {
+                  setAberto(false);
+                  aoUsuarios();
+                }}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  Gerenciar usuários
+                  {pendentes > 0 && <span className="rounded-full bg-destaque px-1.5 py-px text-[11px] font-semibold text-white tabular-nums">{pendentes}</span>}
+                </span>
+              </ItemMenu>
+            )}
             {modoDemonstracao && (
               <>
                 <div className="my-1 h-px bg-borda" />

@@ -126,7 +126,7 @@ Rode `yarn dev` (ou `npm run dev`) e abra `http://localhost:5173`. Para voltar �
 
 1. Entre na página com a sua conta `@gmail.com`. Você vai ver "Seu acesso ainda não foi liberado": o script criou sua linha em `usuarios` com `habilitado = não`.
 2. Na planilha, troque `habilitado` e `admin` para `sim` na sua linha e clique em **Verificar novamente**.
-3. A partir daí, cada discente que entrar aparece em `usuarios` como pendente; a coordenação libera trocando `habilitado` para `sim`.
+3. A partir daí, cada discente que entrar aparece como pendente. Quem é admin libera pelo app: menu da foto → **Gerenciar usuários**, com um interruptor por pessoa (pendentes primeiro, e uma bolinha na foto mostra quantos esperam). Ninguém muda o próprio acesso. Também dá para trocar `habilitado` para `sim` direto na planilha.
 
 Na planilha, `habilitado` e `admin` aceitam `sim`/`não` (também `TRUE`/`FALSE` de caixa de seleção). Datas digitadas à mão, como em `feriados`, podem ser `2027-03-26` ou `26/03/2027`.
 

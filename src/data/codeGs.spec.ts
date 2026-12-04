@@ -403,6 +403,38 @@ describe("apps-script/Code.gs", () => {
     });
   });
 
+  describe("gerenciar usuários", () => {
+    it("lists everyone for admins, pending first, with sign-up and last access", () => {
+      const { chamar, usuario } = montar();
+      const admin = usuario("coordenacao.ppg@gmail.com", "Coordenação", { admin: true });
+      usuario("bruno@gmail.com", "Bruno Lima");
+      usuario("zeca@gmail.com", "Zeca Pendente", { habilitado: false });
+      chamar("eu", admin);
+      const lista = chamar("todosUsuarios", admin).dados;
+      expect(lista.map((u: { email: string }) => u.email)).toEqual(["zeca@gmail.com", "bruno@gmail.com", "coordenacao.ppg@gmail.com"]);
+      expect(lista[2].ultimoAcesso).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    });
+
+    it("switches access for others, refusing students and the admin's own account", () => {
+      const { chamar, usuario, abas } = montar();
+      const admin = usuario("coordenacao.ppg@gmail.com", "Coordenação", { admin: true });
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      usuario("zeca@gmail.com", "Zeca", { habilitado: false });
+
+      expect(chamar("todosUsuarios", ana).erro.codigo).toBe("sem-permissao");
+      expect(chamar("habilitar", ana, { email: "zeca@gmail.com", habilitado: true }).erro.codigo).toBe("sem-permissao");
+
+      expect(chamar("habilitar", admin, { email: "Zeca@gmail.com", habilitado: true }).dados.habilitado).toBe(true);
+      expect(abas.get("usuarios")!.objetos().find((u) => u.email === "zeca@gmail.com")!.habilitado).toBe("sim");
+      expect(chamar("habilitar", admin, { email: "ana.souza@gmail.com", habilitado: false }).dados.habilitado).toBe(false);
+      expect(chamar("eu", ana).dados.habilitado).toBe(false);
+
+      expect(chamar("habilitar", admin, { email: "coordenacao.ppg@gmail.com", habilitado: false }).erro.codigo).toBe("sem-permissao");
+      expect(chamar("habilitar", admin, { email: "ninguem@gmail.com", habilitado: true }).erro.codigo).toBe("discente-inexistente");
+      expect(chamar("habilitar", admin, { email: "zeca@gmail.com", habilitado: "sim" }).erro.codigo).toBe("dados-invalidos");
+    });
+  });
+
   describe("privacidade", () => {
     it("hides other students' e-mails from non-admins", () => {
       const { chamar, usuario } = montar();

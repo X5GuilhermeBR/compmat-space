@@ -89,4 +89,22 @@ describe("MockRepositorio rules shared with the Apps Script", () => {
     expect(reserva.nomeDiscente).toBe("Júlia Campos");
     expect(reserva.orientador).toBe(primeiro);
   });
+
+  it("lets only admins list everyone and switch access, never their own", async () => {
+    const repo = new MockRepositorio(0);
+    await repo.entrar("nova.pessoa@gmail.com", "Nova Pessoa");
+    await repo.entrar("ana.souza@gmail.com");
+    await expect(repo.todosUsuarios()).rejects.toMatchObject({ codigo: "sem-permissao" });
+    await expect(repo.definirHabilitado("nova.pessoa@gmail.com", true)).rejects.toMatchObject({ codigo: "sem-permissao" });
+
+    await repo.entrar("coordenacao.ppg@gmail.com");
+    const todos = await repo.todosUsuarios();
+    expect(todos.find((u) => u.email === "nova.pessoa@gmail.com")).toMatchObject({ habilitado: false });
+    // pendentes primeiro
+    const primeiroLiberado = todos.findIndex((u) => u.habilitado);
+    expect(todos.slice(primeiroLiberado).every((u) => u.habilitado)).toBe(true);
+    expect((await repo.definirHabilitado("nova.pessoa@gmail.com", true)).habilitado).toBe(true);
+    expect((await repo.usuariosHabilitados()).some((u) => u.email === "nova.pessoa@gmail.com")).toBe(true);
+    await expect(repo.definirHabilitado("coordenacao.ppg@gmail.com", false)).rejects.toMatchObject({ codigo: "sem-permissao" });
+  });
 });

@@ -77,10 +77,11 @@ export class MockRepositorio implements Repositorio {
     }
     let usuario = this.banco.usuarios.find((u) => u.email === normalizado);
     if (!usuario) {
-      usuario = { email: normalizado, nome: nome?.trim() || normalizado.split("@")[0], habilitado: false, admin: false };
+      usuario = { email: normalizado, nome: nome?.trim() || normalizado.split("@")[0], habilitado: false, admin: false, criadoEm: new Date().toISOString() };
       this.banco.usuarios.push(usuario);
-      this.salvar();
     }
+    usuario.ultimoAcesso = new Date().toISOString();
+    this.salvar();
     this.sessao = normalizado;
     gravar(CHAVE_SESSAO, normalizado);
     return usuario;
@@ -104,6 +105,24 @@ export class MockRepositorio implements Repositorio {
     await esperar(this.latenciaMs / 2);
     if (!this.autor().admin) throw new ErroRegra("sem-permissao", "Só administradores veem a lista de usuários.");
     return this.banco.usuarios.filter((u) => u.habilitado).sort((a, b) => a.nome.localeCompare(b.nome));
+  }
+
+  async todosUsuarios() {
+    await esperar(this.latenciaMs / 2);
+    if (!this.autor().admin) throw new ErroRegra("sem-permissao", "Só administradores gerenciam usuários.");
+    return [...this.banco.usuarios].sort((a, b) => (a.habilitado === b.habilitado ? a.nome.localeCompare(b.nome) : a.habilitado ? 1 : -1));
+  }
+
+  async definirHabilitado(email: string, habilitado: boolean) {
+    await esperar(this.latenciaMs / 2);
+    const autor = this.autor();
+    if (!autor.admin) throw new ErroRegra("sem-permissao", "Só administradores gerenciam usuários.");
+    if (email === autor.email) throw new ErroRegra("sem-permissao", "Você não pode mudar o acesso da sua própria conta.");
+    const u = this.banco.usuarios.find((x) => x.email === email);
+    if (!u) throw new ErroRegra("discente-inexistente", "Usuário não encontrado.");
+    u.habilitado = habilitado;
+    this.salvar();
+    return u;
   }
 
   async orientadores() {

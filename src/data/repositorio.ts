@@ -19,6 +19,10 @@ export interface Repositorio {
   ocupacao(): Promise<Reserva[]>;
   /** Usuários liberados, para o admin escolher em "Reservar para". */
   usuariosHabilitados(): Promise<Usuario[]>;
+  /** Todos os cadastrados, pendentes primeiro. Só admin. */
+  todosUsuarios(): Promise<Usuario[]>;
+  /** Libera ou bloqueia o acesso de alguém. Só admin, e nunca a própria conta. */
+  definirHabilitado(email: string, habilitado: boolean): Promise<Usuario>;
   /** Lista fechada de orientadores. Vazia quando a coordenação ainda não cadastrou nenhum (campo livre). */
   orientadores(): Promise<string[]>;
   reservar(pedido: PedidoReserva): Promise<ResultadoReserva>;

@@ -140,6 +140,20 @@ describe("AppsScriptRepositorio", () => {
     expect(corpoEnviado(1)).toEqual({ acao: "orientadores", token: valido });
   });
 
+  it("lists every user and switches access for admins", async () => {
+    const pendente = { email: "novo@gmail.com", nome: "Novo", habilitado: false, admin: false };
+    const { repo, corpoEnviado } = montar([
+      respostaJson({ ok: true, dados: ana }),
+      respostaJson({ ok: true, dados: [pendente, ana] }),
+      respostaJson({ ok: true, dados: { ...pendente, habilitado: true } }),
+    ]);
+    await repo.entrar(valido);
+    expect(await repo.todosUsuarios()).toEqual([pendente, ana]);
+    expect(corpoEnviado(1)).toEqual({ acao: "todosUsuarios", token: valido });
+    expect((await repo.definirHabilitado("novo@gmail.com", true)).habilitado).toBe(true);
+    expect(corpoEnviado(2)).toEqual({ acao: "habilitar", token: valido, email: "novo@gmail.com", habilitado: true });
+  });
+
   it("sends the booking request and returns the server result", async () => {
     const pedido: PedidoReserva = {
       emailDiscente: ana.email,

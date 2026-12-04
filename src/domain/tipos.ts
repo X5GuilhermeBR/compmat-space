@@ -75,6 +75,9 @@ export interface Usuario {
   admin: boolean;
   /** Foto da conta Google (endereço https), quando houver. */
   foto?: string;
+  /** Só na lista de gerenciar usuários (admin): quando se cadastrou e o último acesso, em ISO. */
+  criadoEm?: string;
+  ultimoAcesso?: string;
 }
 
 export interface Semestre {

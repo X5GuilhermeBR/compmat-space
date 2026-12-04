@@ -7,7 +7,8 @@
  * Opcional: PLANILHA_ID, quando o script não estiver vinculado à planilha.
  *
  * Toda chamada é um POST com `Content-Type: text/plain` e corpo JSON:
- *   { "acao": "eu" | "ocupacao" | "usuarios" | "orientadores" | "reservar" | "cancelar", "token": "<ID token do Google>", ... }
+ *   { "acao": "eu" | "ocupacao" | "usuarios" | "todosUsuarios" | "habilitar" | "orientadores" | "reservar" | "cancelar",
+ *     "token": "<ID token do Google>", ... }
  * Resposta: { "ok": true, "dados": ... } ou { "ok": false, "erro": { "codigo", "mensagem", "conflitos"? } }.
  *
  * As regras replicam src/domain/regras.ts, src/domain/reservas.ts e src/domain/calendario.ts.
@@ -128,7 +129,16 @@ function doPost(e) {
 
 function executar(corpo) {
   var acao = corpo.acao;
-  var acoes = { eu: acaoEu, ocupacao: acaoOcupacao, usuarios: acaoUsuarios, orientadores: acaoOrientadores, reservar: acaoReservar, cancelar: acaoCancelar };
+  var acoes = {
+    eu: acaoEu,
+    ocupacao: acaoOcupacao,
+    usuarios: acaoUsuarios,
+    todosUsuarios: acaoTodosUsuarios,
+    habilitar: acaoHabilitar,
+    orientadores: acaoOrientadores,
+    reservar: acaoReservar,
+    cancelar: acaoCancelar,
+  };
   if (!acoes[acao]) throw erro("dados-invalidos", "Ação desconhecida.");
   var config = lerConfig();
   var identidade = validarToken(corpo.token, config);
@@ -328,6 +338,40 @@ function acaoCancelar(corpo, id, config) {
     for (var k in valores) linha.valores[k] = valores[k];
     gravarLinha("reservas", tabela, linha);
     return atualizada;
+  });
+}
+
+/** Todos os cadastrados (pendentes primeiro), com datas de cadastro e último acesso. Só admin. */
+function acaoTodosUsuarios(_corpo, id) {
+  var autor = exigirHabilitado(id);
+  if (!autor.admin) throw erro("sem-permissao", "Só administradores gerenciam usuários.");
+  return lerTabela("usuarios")
+    .linhas.map(function (l) {
+      var u = paraUsuario(l.valores);
+      if (l.valores.criado_em) u.criadoEm = l.valores.criado_em;
+      if (l.valores.ultimo_acesso) u.ultimoAcesso = l.valores.ultimo_acesso;
+      return u;
+    })
+    .sort(function (a, b) {
+      return a.habilitado === b.habilitado ? a.nome.localeCompare(b.nome) : a.habilitado ? 1 : -1;
+    });
+}
+
+/** Libera ou bloqueia o acesso de um usuário: { email, habilitado }. Só admin, e nunca a própria conta. */
+function acaoHabilitar(corpo, id) {
+  var email = String(corpo.email || "").trim().toLowerCase();
+  if (!email) throw erro("dados-invalidos", "Informe o usuário.");
+  if (typeof corpo.habilitado !== "boolean") throw erro("dados-invalidos", "Informe se o acesso fica liberado ou não.");
+  return comTrava(function () {
+    var autor = exigirHabilitado(id);
+    if (!autor.admin) throw erro("sem-permissao", "Só administradores gerenciam usuários.");
+    if (email === autor.email) throw erro("sem-permissao", "Você não pode mudar o acesso da sua própria conta.");
+    var tabela = lerTabela("usuarios");
+    var linha = encontrarLinha(tabela, "email", email);
+    if (!linha) throw erro("discente-inexistente", "Usuário não encontrado.");
+    linha.valores.habilitado = corpo.habilitado ? "sim" : "não";
+    gravarLinha("usuarios", tabela, linha);
+    return paraUsuario(linha.valores);
   });
 }
 

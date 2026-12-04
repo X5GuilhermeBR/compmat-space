@@ -13,6 +13,7 @@ export const CHAVES = {
   ocupacao: ["ocupacao", SEMESTRE.id] as const,
   usuarios: ["usuarios"] as const,
   orientadores: ["orientadores"] as const,
+  todosUsuarios: ["todosUsuarios"] as const,
 };
 
 export function useSessao() {
@@ -69,6 +70,30 @@ export function useOcupacao() {
 
 export function useUsuariosHabilitados(ativo: boolean) {
   return useQuery({ queryKey: CHAVES.usuarios, queryFn: () => repositorio.usuariosHabilitados(), enabled: ativo, staleTime: 60_000 });
+}
+
+/** Lista de gerenciar usuários (admin). */
+export function useTodosUsuarios(ativo: boolean) {
+  return useQuery({ queryKey: CHAVES.todosUsuarios, queryFn: () => repositorio.todosUsuarios(), enabled: ativo, staleTime: 30_000 });
+}
+
+/** Liga/desliga o acesso já na tela (otimista) e desfaz se o servidor recusar. */
+export function useDefinirHabilitado() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: ({ email, habilitado }: { email: string; habilitado: boolean }) => repositorio.definirHabilitado(email, habilitado),
+    onMutate: async ({ email, habilitado }) => {
+      await cliente.cancelQueries({ queryKey: CHAVES.todosUsuarios });
+      const antes = cliente.getQueryData<Usuario[]>(CHAVES.todosUsuarios);
+      cliente.setQueryData<Usuario[]>(CHAVES.todosUsuarios, (lista) => lista?.map((u) => (u.email === email ? { ...u, habilitado } : u)));
+      return { antes };
+    },
+    onError: (_e, _v, contexto) => contexto?.antes && cliente.setQueryData(CHAVES.todosUsuarios, contexto.antes),
+    onSettled: () => {
+      cliente.invalidateQueries({ queryKey: CHAVES.todosUsuarios });
+      cliente.invalidateQueries({ queryKey: CHAVES.usuarios });
+    },
+  });
 }
 
 export function useOrientadores(ativo: boolean) {

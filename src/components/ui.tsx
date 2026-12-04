@@ -257,6 +257,41 @@ export function Segmentado<T extends string>({
   );
 }
 
+/** Interruptor liga/desliga (role="switch"). */
+export function Interruptor({
+  ligado,
+  aoMudar,
+  rotulo,
+  desabilitado,
+}: {
+  ligado: boolean;
+  aoMudar: (v: boolean) => void;
+  /** Lido por leitores de tela, ex.: "Acesso de Ana Souza". */
+  rotulo: string;
+  desabilitado?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={ligado}
+      aria-label={rotulo}
+      disabled={desabilitado}
+      onClick={() => aoMudar(!ligado)}
+      className={cx(
+        "relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        ligado ? "bg-mestrado" : "bg-borda-forte",
+      )}
+    >
+      <motion.span
+        layout
+        transition={{ type: "spring", stiffness: 600, damping: 35 }}
+        className={cx("size-6 rounded-full bg-white shadow-sm", ligado ? "ml-auto" : "ml-0")}
+      />
+    </button>
+  );
+}
+
 export function Campo({ rotulo, dica, erro, children, opcional }: { rotulo: string; dica?: ReactNode; erro?: string; children: ReactNode; opcional?: boolean }) {
   return (
     <label className="block">

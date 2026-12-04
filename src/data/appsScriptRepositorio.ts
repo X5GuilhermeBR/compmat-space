@@ -170,6 +170,14 @@ export class AppsScriptRepositorio implements Repositorio {
     return this.chamar<Usuario[]>("usuarios");
   }
 
+  todosUsuarios(): Promise<Usuario[]> {
+    return this.chamar<Usuario[]>("todosUsuarios");
+  }
+
+  definirHabilitado(email: string, habilitado: boolean): Promise<Usuario> {
+    return this.chamar<Usuario>("habilitar", { email, habilitado });
+  }
+
   orientadores(): Promise<string[]> {
     return this.chamar<string[]>("orientadores");
   }
