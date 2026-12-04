@@ -315,19 +315,33 @@ export function Avatar({
 }
 
 /** Link para criar o evento no Google Agenda, com cara de botão. */
-export function BotaoAgenda({ rotulo, href, className }: { rotulo: string; href: string; className?: string }) {
+export function BotaoAgenda({
+  rotulo,
+  href,
+  className,
+  remover = false,
+  onClick,
+}: {
+  rotulo: string;
+  href: string;
+  className?: string;
+  /** Troca o "+" por "−": o link leva para apagar o evento. */
+  remover?: boolean;
+  onClick?: () => void;
+}) {
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={onClick}
       className={cx(
         "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-destaque/30 bg-destaque-suave px-3.5 text-sm font-semibold text-destaque transition hover:border-destaque/60 hover:brightness-95 active:scale-[0.98]",
         className,
       )}
     >
       <span className="flex items-center gap-1">
-        <IconeMais className="size-4" />
+        {remover ? <IconeMenos className="size-4" /> : <IconeMais className="size-4" />}
         <IconeGoogleAgenda className="size-5" />
       </span>
       {rotulo}
@@ -375,6 +389,14 @@ export function IconeBusca({ className = "size-4" }: { className?: string }) {
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className={className}>
       <circle cx="9" cy="9" r="5.5" />
       <path d="M13 13l3.5 3.5" />
+    </svg>
+  );
+}
+
+export function IconeMenos({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className={className} aria-hidden>
+      <path d="M4 10h12" />
     </svg>
   );
 }

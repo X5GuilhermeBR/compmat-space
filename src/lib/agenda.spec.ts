@@ -1,4 +1,4 @@
-import { linkGoogleAgenda, recorrencia, tituloDoEvento } from "./agenda";
+import { linkGoogleAgenda, linkRemoverDaAgenda, recorrencia, tituloDoEvento } from "./agenda";
 
 const parametros = (link: string) => new URL(link).searchParams;
 
@@ -39,5 +39,11 @@ describe("Google Agenda", () => {
   it("covers scattered dates by excluding the weeks in between", () => {
     const datas = ["2027-03-01", "2027-03-15"];
     expect(recorrencia(datas, "manha")).toBe("RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270316T025959Z\nEXDATE;TZID=America/Sao_Paulo:20270308T080000");
+  });
+
+  it("searches the desk events to remove them", () => {
+    const link = new URL(linkRemoverDaAgenda(4));
+    expect(link.origin + link.pathname).toBe("https://calendar.google.com/calendar/r/search");
+    expect(link.searchParams.get("q")).toBe('"COMPMAT Space - Mesa 4"');
   });
 });

@@ -6,6 +6,7 @@ import { podeGerenciar } from "../domain/regras";
 import { baiaDoDiscente, datasFuturas, descreverRegra, ocupacaoEm } from "../domain/reservas";
 import { NIVEL_ROTULO, TURNOS, TURNO_INFO, type DataISO, type Reserva, type Turno, type Usuario } from "../domain/tipos";
 import { useCancelar } from "../lib/consultas";
+import { DialogoRemoverAgenda, type PedidoRemocao } from "./MinhasReservas";
 import { Avatar, Botao, cx, Dialogo, IconeMais, useToast } from "./ui";
 
 export function PainelBaia({
@@ -30,6 +31,7 @@ export function PainelBaia({
   aoReservar: (baia: number, turno: Turno) => void;
 }) {
   const minhaBaia = baiaDoDiscente(reservas, usuario.email, SEMESTRE, hoje);
+  const [remover, setRemover] = useState<PedidoRemocao | null>(null);
   const podeReservarAqui = baia !== null && (usuario.admin || minhaBaia === null || minhaBaia === baia);
 
   return (
@@ -55,6 +57,7 @@ export function PainelBaia({
                   hoje={hoje}
                   podeReservar={podeReservarAqui && data >= hoje}
                   aoReservar={() => aoReservar(baia, t)}
+                  aoCancelar={(datas) => setRemover({ mesa: baia, datas })}
                 />
               </motion.div>
             ))}
@@ -63,6 +66,7 @@ export function PainelBaia({
           )}
         </div>
       )}
+      <DialogoRemoverAgenda pedido={remover} aoFechar={() => setRemover(null)} />
     </Dialogo>
   );
 }
@@ -76,6 +80,7 @@ function CartaoTurno({
   hoje,
   podeReservar,
   aoReservar,
+  aoCancelar,
 }: {
   turno: Turno;
   destacado: boolean;
@@ -85,6 +90,8 @@ function CartaoTurno({
   hoje: DataISO;
   podeReservar: boolean;
   aoReservar: () => void;
+  /** Só para a própria reserva: depois de cancelar, oferece tirar do Google Agenda. */
+  aoCancelar: (datas?: DataISO[]) => void;
 }) {
   const toast = useToast();
   const cancelar = useCancelar();
@@ -97,6 +104,7 @@ function CartaoTurno({
     try {
       await cancelar.mutateAsync({ id: ocupante.id, datas: confirmando === "dia" ? [data] : undefined });
       toast(confirmando === "dia" ? "Dia cancelado" : "Reserva cancelada");
+      if (meu) aoCancelar(confirmando === "dia" ? [data] : undefined);
       setConfirmando(null);
     } catch (e) {
       toast(e instanceof Error ? e.message : "Não foi possível cancelar", "erro");

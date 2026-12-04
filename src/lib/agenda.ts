@@ -85,3 +85,11 @@ export function linksDaReserva(mesa: number, turnos: Turno[], datas: DataISO[]):
     href: linkGoogleAgenda({ mesa, turno, datas, url }),
   }));
 }
+
+/**
+ * O app não tem acesso à agenda da pessoa, então não dá para apagar o evento direto.
+ * Este link abre a busca do Google Agenda já filtrando pelos eventos dessa mesa.
+ */
+export function linkRemoverDaAgenda(mesa: number): string {
+  return `https://calendar.google.com/calendar/r/search?q=${encodeURIComponent(`"${NOME_SALA} - Mesa ${mesa}"`)}`;
+}

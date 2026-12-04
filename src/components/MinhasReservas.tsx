@@ -4,7 +4,7 @@ import { SEMESTRE } from "../config/app";
 import { formatarDataCurta } from "../domain/datas";
 import { datasFuturas, descreverRegra, descreverTurnos } from "../domain/reservas";
 import type { DataISO, Reserva, Usuario } from "../domain/tipos";
-import { linksDaReserva } from "../lib/agenda";
+import { linkRemoverDaAgenda, linksDaReserva } from "../lib/agenda";
 import { useCancelar } from "../lib/consultas";
 import { CalendarioSemestre } from "./CalendarioSemestre";
 import { Botao, BotaoAgenda, cx, Dialogo, IconeMais, useToast } from "./ui";
@@ -24,6 +24,8 @@ export function MinhasReservas({
   hoje: DataISO;
   aoNovaReserva: () => void;
 }) {
+  // depois de cancelar, pergunta se quer tirar o evento do Google Agenda (o app não tem acesso para apagar sozinho)
+  const [remover, setRemover] = useState<PedidoRemocao | null>(null);
   const minhas = reservas
     .filter((r) => r.emailDiscente === usuario.email && datasFuturas(r, SEMESTRE, hoje).length > 0)
     .sort((a, b) => datasFuturas(a, SEMESTRE, hoje)[0].localeCompare(datasFuturas(b, SEMESTRE, hoje)[0]));
@@ -34,7 +36,7 @@ export function MinhasReservas({
         <AnimatePresence initial={false}>
           {minhas.map((r) => (
             <motion.div key={r.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0, marginTop: 0 }}>
-              <CartaoReserva reserva={r} hoje={hoje} />
+              <CartaoReserva reserva={r} hoje={hoje} aoCancelar={(datas) => setRemover({ mesa: r.baia, datas })} />
             </motion.div>
           ))}
         </AnimatePresence>
@@ -55,11 +57,61 @@ export function MinhasReservas({
           </Botao>
         )}
       </div>
+
+      <DialogoRemoverAgenda pedido={remover} aoFechar={() => setRemover(null)} />
     </Dialogo>
   );
 }
 
-function CartaoReserva({ reserva, hoje }: { reserva: Reserva; hoje: DataISO }) {
+export interface PedidoRemocao {
+  mesa: number;
+  /** Dias cancelados; sem eles, a reserva inteira. */
+  datas?: DataISO[];
+}
+
+/**
+ * Depois de cancelar: pergunta se a pessoa quer tirar o evento do Google Agenda.
+ * O app não tem acesso à agenda dela, então o link abre a busca já filtrada pela mesa.
+ */
+export function DialogoRemoverAgenda({ pedido, aoFechar }: { pedido: PedidoRemocao | null; aoFechar: () => void }) {
+  return (
+    <Dialogo
+      aberto={pedido !== null}
+      aoFechar={aoFechar}
+      titulo="Remover do Google Agenda?"
+      largura="max-w-md"
+      rodape={
+        pedido && (
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Botao variante="fantasma" onClick={aoFechar}>
+              Agora não
+            </Botao>
+            <BotaoAgenda remover rotulo="Remover do Google Agenda" href={linkRemoverDaAgenda(pedido.mesa)} onClick={aoFechar} />
+          </div>
+        )
+      }
+    >
+      {pedido && (
+        <div className="space-y-3 text-sm">
+          <p>Se você adicionou a mesa {pedido.mesa} ao Google Agenda, o evento continua lá. O link abre a sua agenda já mostrando os eventos dessa mesa.</p>
+          <p className="rounded-xl bg-surface-2 p-3 text-xs text-suave">
+            {pedido.datas ? (
+              <>
+                Abra o evento de cada dia cancelado ({pedido.datas.map(formatarDataCurta).join(", ")}), clique na lixeira e escolha <strong>Este evento</strong>.
+              </>
+            ) : (
+              <>
+                Abra o evento, clique na lixeira e escolha <strong>Todos os eventos</strong>. Se a reserva tinha mais de um turno, repita para cada um.
+              </>
+            )}
+          </p>
+        </div>
+      )}
+    </Dialogo>
+  );
+}
+
+function CartaoReserva({ reserva, hoje, aoCancelar }: { reserva: Reserva; hoje: DataISO; aoCancelar: (datas?: DataISO[]) => void }) {
   const toast = useToast();
   const cancelar = useCancelar();
   const [modo, setModo] = useState<"normal" | "dias" | "tudo">("normal");
@@ -72,6 +124,7 @@ function CartaoReserva({ reserva, hoje }: { reserva: Reserva; hoje: DataISO }) {
       toast(datas ? `${datas.length} ${datas.length === 1 ? "dia cancelado" : "dias cancelados"}` : "Reserva cancelada");
       setModo("normal");
       setSelecionadas([]);
+      aoCancelar(datas);
     } catch (e) {
       toast(e instanceof Error ? e.message : "Não foi possível cancelar", "erro");
     }
