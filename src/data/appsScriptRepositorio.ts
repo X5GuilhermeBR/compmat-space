@@ -1,6 +1,6 @@
 import { ErroRegra, type CodigoErro, type PedidoReserva } from "../domain/regras";
 import type { Conflito } from "../domain/reservas";
-import type { DataISO, Reserva, Usuario } from "../domain/tipos";
+import type { Aviso, DataISO, Reserva, Usuario } from "../domain/tipos";
 import type { Repositorio, ResultadoReserva } from "./repositorio";
 
 const CHAVE_TOKEN = "mapa-baias:token-google:v1";
@@ -8,7 +8,7 @@ const CHAVE_TOKEN = "mapa-baias:token-google:v1";
 /** Margem antes do `exp` do token para considerá-lo vencido e pedir um novo login. */
 const MARGEM_EXPIRACAO_MS = 60_000;
 
-const CODIGOS: CodigoErro[] = ["nao-habilitado", "sem-permissao", "discente-inexistente", "dados-invalidos", "sem-datas", "outra-baia", "limite-reservas", "conflito"];
+const CODIGOS: CodigoErro[] = ["nao-habilitado", "sem-permissao", "discente-inexistente", "dados-invalidos", "sem-datas", "outra-baia", "limite-reservas", "limite-avisos", "conflito"];
 
 type RespostaApi<T> = { ok: true; dados: T } | { ok: false; erro: { codigo: string; mensagem: string; conflitos?: Conflito[] } };
 
@@ -176,6 +176,18 @@ export class AppsScriptRepositorio implements Repositorio {
 
   definirHabilitado(email: string, habilitado: boolean): Promise<Usuario> {
     return this.chamar<Usuario>("habilitar", { email, habilitado });
+  }
+
+  avisos(): Promise<Aviso[]> {
+    return this.chamar<Aviso[]>("avisos");
+  }
+
+  publicarAviso(texto: string): Promise<Aviso> {
+    return this.chamar<Aviso>("publicarAviso", { texto });
+  }
+
+  apagarAviso(id: string): Promise<Aviso[]> {
+    return this.chamar<Aviso[]>("apagarAviso", { id });
   }
 
   orientadores(): Promise<string[]> {

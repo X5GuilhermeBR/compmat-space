@@ -81,6 +81,8 @@ Faça os passos na ordem. Use a mesma conta Google (a da coordenação) em todos
 
 O `setup` não apaga nada: rodar de novo só cria as abas que faltarem.
 
+A aba `avisos` guarda o **mural** da tela inicial (até 3 avisos de texto, até 280 caracteres). Ela é criada sozinha no primeiro uso, então planilhas antigas não precisam rodar o `setup` de novo. Quem é admin publica e apaga pelo app: menu da foto → **Mural de avisos** (ou o botão "Gerenciar" no próprio mural).
+
 ### 3. Criar o OAuth Client ID
 
 No [Google Cloud Console](https://console.cloud.google.com/):

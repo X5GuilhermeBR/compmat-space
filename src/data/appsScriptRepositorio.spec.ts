@@ -154,6 +154,25 @@ describe("AppsScriptRepositorio", () => {
     expect(corpoEnviado(2)).toEqual({ acao: "habilitar", token: valido, email: "novo@gmail.com", habilitado: true });
   });
 
+  it("reads, publishes and deletes mural notices", async () => {
+    const aviso = { id: "a_1", texto: "Sala fechada", autor: "Coord", criadoEm: "2027-03-16T12:00:00.000Z" };
+    const { repo, corpoEnviado } = montar([
+      respostaJson({ ok: true, dados: ana }),
+      respostaJson({ ok: true, dados: [aviso] }),
+      respostaJson({ ok: true, dados: aviso }),
+      respostaJson({ ok: true, dados: [] }),
+      respostaJson({ ok: false, erro: { codigo: "limite-avisos", mensagem: "O mural já tem 3 avisos." } }),
+    ]);
+    await repo.entrar(valido);
+    expect(await repo.avisos()).toEqual([aviso]);
+    expect(corpoEnviado(1)).toEqual({ acao: "avisos", token: valido });
+    await repo.publicarAviso("Sala fechada");
+    expect(corpoEnviado(2)).toEqual({ acao: "publicarAviso", token: valido, texto: "Sala fechada" });
+    expect(await repo.apagarAviso("a_1")).toEqual([]);
+    expect(corpoEnviado(3)).toEqual({ acao: "apagarAviso", token: valido, id: "a_1" });
+    await expect(repo.publicarAviso("Outro")).rejects.toMatchObject({ codigo: "limite-avisos" });
+  });
+
   it("sends the booking request and returns the server result", async () => {
     const pedido: PedidoReserva = {
       emailDiscente: ana.email,

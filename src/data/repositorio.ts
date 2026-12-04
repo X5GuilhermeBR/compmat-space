@@ -1,5 +1,5 @@
 import type { PedidoReserva } from "../domain/regras";
-import type { DataISO, Reserva, Usuario } from "../domain/tipos";
+import type { Aviso, DataISO, Reserva, Usuario } from "../domain/tipos";
 
 export interface ResultadoReserva {
   reserva: Reserva;
@@ -23,6 +23,12 @@ export interface Repositorio {
   todosUsuarios(): Promise<Usuario[]>;
   /** Libera ou bloqueia o acesso de alguém. Só admin, e nunca a própria conta. */
   definirHabilitado(email: string, habilitado: boolean): Promise<Usuario>;
+  /** Avisos do mural, do mais novo para o mais antigo (no máximo 3). */
+  avisos(): Promise<Aviso[]>;
+  /** Publica no mural. Só admin, e só se houver menos de 3. */
+  publicarAviso(texto: string): Promise<Aviso>;
+  /** Tira do mural e devolve o que sobrou. Só admin. */
+  apagarAviso(id: string): Promise<Aviso[]>;
   /** Lista fechada de orientadores. Vazia quando a coordenação ainda não cadastrou nenhum (campo livre). */
   orientadores(): Promise<string[]>;
   reservar(pedido: PedidoReserva): Promise<ResultadoReserva>;

@@ -16,7 +16,8 @@ import { Planta, type EstadoBaia } from "../components/Planta";
 import { Avatar, Botao, classeInput, cx, Dialogo, IconeBusca, IconeMais, IconeX, Logo, Spinner, useTelaEstreita } from "../components/ui";
 import { CarrosselBaias } from "../components/CarrosselBaias";
 import { GerenciarUsuarios } from "../components/GerenciarUsuarios";
-import { CHAVES, useAgora, useOcupacao, useSair, useTodosUsuarios } from "../lib/consultas";
+import { GerenciarMural, MuralAvisos } from "../components/MuralAvisos";
+import { CHAVES, useAgora, useAvisos, useOcupacao, useSair, useTodosUsuarios } from "../lib/consultas";
 import { relogioSimulado } from "../lib/relogio";
 
 interface Selecao {
@@ -76,6 +77,8 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
   const [minhasAbertas, setMinhasAbertas] = useState(false);
   const [plantaAberta, setPlantaAberta] = useState(false);
   const [usuariosAbertos, setUsuariosAbertos] = useState(false);
+  const [muralAberto, setMuralAberto] = useState(false);
+  const avisos = useAvisos();
   const telaEstreita = useTelaEstreita();
 
   useEffect(() => escreverUrl(selecao), [selecao]);
@@ -136,9 +139,12 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
         aoReservar={() => abrirReserva({ turno: atual.turno })}
         aoMinhas={() => setMinhasAbertas(true)}
         aoUsuarios={() => setUsuariosAbertos(true)}
+        aoMural={() => setMuralAberto(true)}
       />
 
       <main className="mx-auto max-w-7xl space-y-4 px-4 pt-4 sm:px-6">
+        <MuralAvisos usuario={usuario} aoGerenciar={() => setMuralAberto(true)} />
+
         <section className="rounded-3xl border border-borda bg-surface p-4 shadow-cartao sm:p-5">
           <NavegacaoTempo
             data={atual.data}
@@ -217,7 +223,10 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
               )}
               <button
                 type="button"
-                onClick={() => ocupacao.refetch()}
+                onClick={() => {
+                  ocupacao.refetch();
+                  avisos.refetch();
+                }}
                 disabled={ocupacao.isFetching}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-borda px-2.5 py-1 font-medium text-texto transition hover:bg-surface-2 disabled:cursor-default disabled:opacity-60"
               >
@@ -357,6 +366,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
         reservas={reservas}
         hoje={hoje}
       />
+      {usuario.admin && <GerenciarMural aberto={muralAberto} aoFechar={() => setMuralAberto(false)} />}
       {usuario.admin && <GerenciarUsuarios aberto={usuariosAbertos} aoFechar={() => setUsuariosAbertos(false)} usuario={usuario} />}
       <MinhasReservas
         aberto={minhasAbertas}
@@ -502,11 +512,13 @@ function Cabecalho({
   aoReservar,
   aoMinhas,
   aoUsuarios,
+  aoMural,
 }: {
   usuario: Usuario;
   aoReservar: () => void;
   aoMinhas: () => void;
   aoUsuarios: () => void;
+  aoMural: () => void;
 }) {
   return (
     <header className="sticky top-0 z-30 border-b border-borda bg-bg/80 backdrop-blur-xl">
@@ -535,14 +547,24 @@ function Cabecalho({
             <IconeMais />
             <span className="hidden sm:inline">Reservar mesa</span>
           </Botao>
-          <MenuUsuario usuario={usuario} aoMinhas={aoMinhas} aoUsuarios={aoUsuarios} />
+          <MenuUsuario usuario={usuario} aoMinhas={aoMinhas} aoUsuarios={aoUsuarios} aoMural={aoMural} />
         </div>
       </div>
     </header>
   );
 }
 
-function MenuUsuario({ usuario, aoMinhas, aoUsuarios }: { usuario: Usuario; aoMinhas: () => void; aoUsuarios: () => void }) {
+function MenuUsuario({
+  usuario,
+  aoMinhas,
+  aoUsuarios,
+  aoMural,
+}: {
+  usuario: Usuario;
+  aoMinhas: () => void;
+  aoUsuarios: () => void;
+  aoMural: () => void;
+}) {
   // admins veem quantas pessoas esperam liberação (bolinha na foto e no item do menu)
   const todos = useTodosUsuarios(usuario.admin);
   const pendentes = (todos.data ?? []).filter((u) => !u.habilitado).length;
@@ -618,6 +640,16 @@ function MenuUsuario({ usuario, aoMinhas, aoUsuarios }: { usuario: Usuario; aoMi
                   Gerenciar usuários
                   {pendentes > 0 && <span className="rounded-full bg-destaque px-1.5 py-px text-[11px] font-semibold text-white tabular-nums">{pendentes}</span>}
                 </span>
+              </ItemMenu>
+            )}
+            {usuario.admin && (
+              <ItemMenu
+                onClick={() => {
+                  setAberto(false);
+                  aoMural();
+                }}
+              >
+                Mural de avisos
               </ItemMenu>
             )}
             {modoDemonstracao && (

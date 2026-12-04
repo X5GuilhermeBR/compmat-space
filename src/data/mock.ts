@@ -1,4 +1,4 @@
-import type { Nivel, Regra, Reserva, Turno, Usuario } from "../domain/tipos";
+import type { Aviso, Nivel, Regra, Reserva, Turno, Usuario } from "../domain/tipos";
 
 /** Pessoas e reservas fictícias de 2027/1 para a demonstração. */
 
@@ -81,7 +81,7 @@ const SEM_RESERVA: Usuario[] = [
   { email: "pedro.henrique@gmail.com", nome: "Pedro Henrique", habilitado: true, admin: false },
 ];
 
-export function dadosIniciais(): { usuarios: Usuario[]; reservas: Reserva[] } {
+export function dadosIniciais(): { usuarios: Usuario[]; reservas: Reserva[]; avisos: Aviso[] } {
   const criadoEm = "2027-02-20T12:00:00.000Z";
   const reservas: Reserva[] = SEMENTES.map((s, i) => ({
     id: `r_demo_${String(i + 1).padStart(2, "0")}`,
@@ -100,7 +100,16 @@ export function dadosIniciais(): { usuarios: Usuario[]; reservas: Reserva[] } {
     atualizadoEm: criadoEm,
   }));
   const discentes: Usuario[] = SEMENTES.map((s) => ({ email: s.email, nome: s.nome, habilitado: true, admin: false }));
-  return { usuarios: [...ADMINS_DEMO, ...discentes, ...SEM_RESERVA, ...PENDENTES_DEMO], reservas };
+  const avisos: Aviso[] = [
+    {
+      id: "a_demo_1",
+      texto: "Bem-vindos ao COMPMAT Space! Reserve sua mesa para o semestre e, se desistir de algum dia, cancele para liberar o lugar.",
+      autor: "Coordenação do PPG",
+      criadoEm,
+    },
+    { id: "a_demo_2", texto: "A sala 6145 fica fechada para limpeza na sexta, 19/03, das 8h às 10h.", autor: "Secretaria do PPG", criadoEm: "2027-02-21T12:00:00.000Z" },
+  ];
+  return { usuarios: [...ADMINS_DEMO, ...discentes, ...SEM_RESERVA, ...PENDENTES_DEMO], reservas, avisos };
 }
 
 /** Contas sugeridas na tela de login simulada. */

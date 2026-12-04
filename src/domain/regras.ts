@@ -22,6 +22,7 @@ export type CodigoErro =
   | "sem-datas"
   | "outra-baia"
   | "limite-reservas"
+  | "limite-avisos"
   | "conflito";
 
 /** Quantas reservas com dias pela frente cada discente pode ter ao mesmo tempo. Administradores não têm limite. */

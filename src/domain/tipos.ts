@@ -88,3 +88,16 @@ export interface Semestre {
   diasLetivos: DiaSemana[];
   feriados: { data: DataISO; descricao: string }[];
 }
+
+/** Aviso do mural da tela inicial (só texto). */
+export interface Aviso {
+  id: string;
+  texto: string;
+  /** Nome de quem publicou. */
+  autor?: string;
+  criadoEm: string;
+}
+
+/** O mural mostra no máximo 3 avisos, de até 280 caracteres. */
+export const MAX_AVISOS = 3;
+export const MAX_TEXTO_AVISO = 280;

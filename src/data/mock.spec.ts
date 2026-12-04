@@ -107,4 +107,19 @@ describe("MockRepositorio rules shared with the Apps Script", () => {
     expect((await repo.usuariosHabilitados()).some((u) => u.email === "nova.pessoa@gmail.com")).toBe(true);
     await expect(repo.definirHabilitado("coordenacao.ppg@gmail.com", false)).rejects.toMatchObject({ codigo: "sem-permissao" });
   });
+
+  it("keeps the mural to three notices published by admins", async () => {
+    const repo = new MockRepositorio(0);
+    await repo.entrar("ana.souza@gmail.com");
+    expect((await repo.avisos()).length).toBeGreaterThan(0);
+    await expect(repo.publicarAviso("Oi")).rejects.toMatchObject({ codigo: "sem-permissao" });
+
+    await repo.entrar("coordenacao.ppg@gmail.com");
+    for (const a of await repo.avisos()) await repo.apagarAviso(a.id);
+    await repo.publicarAviso("Um");
+    await repo.publicarAviso("Dois");
+    const terceiro = await repo.publicarAviso("Três");
+    await expect(repo.publicarAviso("Quatro")).rejects.toMatchObject({ codigo: "limite-avisos" });
+    expect(await repo.apagarAviso(terceiro.id)).toHaveLength(2);
+  });
 });

@@ -1,13 +1,15 @@
 /**
  * Mapa de Mesas · API em Google Apps Script sobre a Google Planilha.
  *
- * Abas: `usuarios`, `reservas`, `config`, `feriados` e `orientadores` (crie as que faltam rodando `setup()`).
+ * Abas: `usuarios`, `reservas`, `config`, `feriados`, `orientadores` e `avisos` (crie as que faltam rodando `setup()`;
+ * a de avisos também é criada sozinha no primeiro uso).
  * Publicação: Implantar → Nova implantação → App da Web, executar como "Eu", acesso "Qualquer pessoa".
  * Propriedade do script obrigatória: GOOGLE_CLIENT_ID (o mesmo VITE_GOOGLE_CLIENT_ID da página).
  * Opcional: PLANILHA_ID, quando o script não estiver vinculado à planilha.
  *
  * Toda chamada é um POST com `Content-Type: text/plain` e corpo JSON:
- *   { "acao": "eu" | "ocupacao" | "usuarios" | "todosUsuarios" | "habilitar" | "orientadores" | "reservar" | "cancelar",
+ *   { "acao": "eu" | "ocupacao" | "usuarios" | "todosUsuarios" | "habilitar" | "avisos" | "publicarAviso" | "apagarAviso"
+ *            | "orientadores" | "reservar" | "cancelar",
  *     "token": "<ID token do Google>", ... }
  * Resposta: { "ok": true, "dados": ... } ou { "ok": false, "erro": { "codigo", "mensagem", "conflitos"? } }.
  *
@@ -54,7 +56,12 @@ var COLUNAS = {
   config: ["chave", "valor", "descricao"],
   feriados: ["data", "descricao"],
   orientadores: ["nome"],
+  avisos: ["id", "texto", "criado_por", "nome_autor", "criado_em"],
 };
+
+/** Mural da tela inicial: até 3 avisos de texto, publicados por admins. */
+var MAX_AVISOS = 3;
+var MAX_TEXTO_AVISO = 280;
 
 /** Valores usados quando a aba `config` não informa a chave. */
 var CONFIG_PADRAO = {
@@ -135,6 +142,9 @@ function executar(corpo) {
     usuarios: acaoUsuarios,
     todosUsuarios: acaoTodosUsuarios,
     habilitar: acaoHabilitar,
+    avisos: acaoAvisos,
+    publicarAviso: acaoPublicarAviso,
+    apagarAviso: acaoApagarAviso,
     orientadores: acaoOrientadores,
     reservar: acaoReservar,
     cancelar: acaoCancelar,
@@ -372,6 +382,76 @@ function acaoHabilitar(corpo, id) {
     linha.valores.habilitado = corpo.habilitado ? "sim" : "não";
     gravarLinha("usuarios", tabela, linha);
     return paraUsuario(linha.valores);
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Mural de avisos
+// ---------------------------------------------------------------------------------------------
+
+/** Cria a aba com o cabeçalho se ela ainda não existir (planilhas criadas antes dela). */
+function garantirAba(nome) {
+  var ss = planilha();
+  if (ss.getSheetByName(nome)) return;
+  var sheet = ss.insertSheet(nome);
+  var colunas = COLUNAS[nome];
+  sheet.getRange(1, 1, 1, colunas.length).setValues([colunas]).setFontWeight("bold");
+  sheet.setFrozenRows(1);
+}
+
+/** Avisos do mais novo para o mais antigo. */
+function lerAvisos() {
+  garantirAba("avisos");
+  return lerTabela("avisos")
+    .linhas.filter(function (l) {
+      return l.valores.id && l.valores.texto;
+    })
+    .map(function (l) {
+      return { id: l.valores.id, texto: l.valores.texto, autor: l.valores.nome_autor || undefined, criadoEm: l.valores.criado_em };
+    })
+    .sort(function (a, b) {
+      return String(b.criadoEm).localeCompare(String(a.criadoEm));
+    })
+    .slice(0, MAX_AVISOS);
+}
+
+function acaoAvisos(_corpo, id) {
+  exigirHabilitado(id);
+  return lerAvisos();
+}
+
+function acaoPublicarAviso(corpo, id) {
+  var texto = String(corpo.texto || "")
+    .replace(/\r\n?/g, "\n")
+    .trim();
+  if (!texto) throw erro("dados-invalidos", "Escreva o aviso.");
+  if (texto.length > MAX_TEXTO_AVISO) throw erro("dados-invalidos", "O aviso pode ter no máximo " + MAX_TEXTO_AVISO + " caracteres.");
+  return comTrava(function () {
+    var autor = exigirHabilitado(id);
+    if (!autor.admin) throw erro("sem-permissao", "Só administradores publicam no mural.");
+    if (lerAvisos().length >= MAX_AVISOS) throw erro("limite-avisos", "O mural já tem " + MAX_AVISOS + " avisos. Apague um para publicar outro.");
+    var aviso = {
+      id: "a_" + Utilities.getUuid().replace(/-/g, "").slice(0, 12),
+      texto: texto,
+      autor: autor.nome,
+      criadoEm: new Date().toISOString(),
+    };
+    anexarLinha("avisos", { id: aviso.id, texto: texto, criado_por: autor.email, nome_autor: autor.nome, criado_em: aviso.criadoEm });
+    return aviso;
+  });
+}
+
+function acaoApagarAviso(corpo, id) {
+  if (!corpo.id || typeof corpo.id !== "string") throw erro("dados-invalidos", "Informe o aviso.");
+  return comTrava(function () {
+    var autor = exigirHabilitado(id);
+    if (!autor.admin) throw erro("sem-permissao", "Só administradores apagam avisos do mural.");
+    garantirAba("avisos");
+    var tabela = lerTabela("avisos");
+    var linha = encontrarLinha(tabela, "id", corpo.id);
+    if (!linha) throw erro("sem-datas", "Aviso não encontrado.");
+    tabela.sheet.deleteRow(linha.numero);
+    return lerAvisos();
   });
 }
 

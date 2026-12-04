@@ -14,6 +14,7 @@ export const CHAVES = {
   usuarios: ["usuarios"] as const,
   orientadores: ["orientadores"] as const,
   todosUsuarios: ["todosUsuarios"] as const,
+  avisos: ["avisos"] as const,
 };
 
 export function useSessao() {
@@ -70,6 +71,28 @@ export function useOcupacao() {
 
 export function useUsuariosHabilitados(ativo: boolean) {
   return useQuery({ queryKey: CHAVES.usuarios, queryFn: () => repositorio.usuariosHabilitados(), enabled: ativo, staleTime: 60_000 });
+}
+
+/** Mural da tela inicial. Como a ocupação, só recarrega no "Atualizar" ou ao abrir a página. */
+export function useAvisos() {
+  return useQuery({ queryKey: CHAVES.avisos, queryFn: () => repositorio.avisos(), staleTime: Infinity });
+}
+
+export function usePublicarAviso() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (texto: string) => repositorio.publicarAviso(texto),
+    onSettled: () => cliente.invalidateQueries({ queryKey: CHAVES.avisos }),
+  });
+}
+
+export function useApagarAviso() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => repositorio.apagarAviso(id),
+    onSuccess: (restantes) => cliente.setQueryData(CHAVES.avisos, restantes),
+    onSettled: () => cliente.invalidateQueries({ queryKey: CHAVES.avisos }),
+  });
 }
 
 /** Lista de gerenciar usuários (admin). */

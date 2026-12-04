@@ -1,7 +1,7 @@
 import { DOMINIOS_PERMITIDOS, SEMESTRE } from "../config/app";
 import { momentoNaSala } from "../domain/datas";
 import { cancelarReserva, ErroRegra, filtrarPrivacidade, planejarReserva, type PedidoReserva } from "../domain/regras";
-import type { Reserva, Usuario } from "../domain/tipos";
+import { MAX_AVISOS, MAX_TEXTO_AVISO, type Aviso, type Reserva, type Usuario } from "../domain/tipos";
 import { agora } from "../lib/relogio";
 import { dadosIniciais, ORIENTADORES } from "./mock";
 import type { Repositorio, ResultadoReserva } from "./repositorio";
@@ -9,6 +9,8 @@ import type { Repositorio, ResultadoReserva } from "./repositorio";
 interface Banco {
   usuarios: Usuario[];
   reservas: Reserva[];
+  /** Bancos salvos antes do mural não têm a lista. */
+  avisos?: Aviso[];
 }
 
 const CHAVE_BANCO = "mapa-baias:banco:v1";
@@ -123,6 +125,39 @@ export class MockRepositorio implements Repositorio {
     u.habilitado = habilitado;
     this.salvar();
     return u;
+  }
+
+  private listaAvisos() {
+    return [...(this.banco.avisos ?? [])].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)).slice(0, MAX_AVISOS);
+  }
+
+  async avisos() {
+    await esperar(this.latenciaMs / 2);
+    this.autor();
+    return this.listaAvisos();
+  }
+
+  async publicarAviso(bruto: string) {
+    await esperar(this.latenciaMs / 2);
+    const autor = this.autor();
+    if (!autor.admin) throw new ErroRegra("sem-permissao", "Só administradores publicam no mural.");
+    const texto = bruto.replace(/\r\n?/g, "\n").trim();
+    if (!texto) throw new ErroRegra("dados-invalidos", "Escreva o aviso.");
+    if (texto.length > MAX_TEXTO_AVISO) throw new ErroRegra("dados-invalidos", `O aviso pode ter no máximo ${MAX_TEXTO_AVISO} caracteres.`);
+    if (this.listaAvisos().length >= MAX_AVISOS) throw new ErroRegra("limite-avisos", `O mural já tem ${MAX_AVISOS} avisos. Apague um para publicar outro.`);
+    const aviso: Aviso = { id: `a_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, texto, autor: autor.nome, criadoEm: new Date().toISOString() };
+    this.banco.avisos = [...(this.banco.avisos ?? []), aviso];
+    this.salvar();
+    return aviso;
+  }
+
+  async apagarAviso(id: string) {
+    await esperar(this.latenciaMs / 2);
+    if (!this.autor().admin) throw new ErroRegra("sem-permissao", "Só administradores apagam avisos do mural.");
+    if (!this.banco.avisos?.some((a) => a.id === id)) throw new ErroRegra("sem-datas", "Aviso não encontrado.");
+    this.banco.avisos = this.banco.avisos.filter((a) => a.id !== id);
+    this.salvar();
+    return this.listaAvisos();
   }
 
   async orientadores() {

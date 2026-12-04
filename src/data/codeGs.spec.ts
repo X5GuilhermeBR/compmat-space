@@ -36,6 +36,9 @@ class AbaFalsa {
     return this.linhas.length;
   }
   setFrozenRows() {}
+  deleteRow(linha: number) {
+    this.linhas.splice(linha - 1, 1);
+  }
   /** Lê a aba como objetos, para as asserções. */
   objetos() {
     const [cab, ...resto] = this.getDataRange().getDisplayValues();
@@ -139,7 +142,7 @@ const pedido = (extra: Record<string, unknown> = {}) => ({
 describe("apps-script/Code.gs", () => {
   it("setup creates the sheets with headers, config and holidays", () => {
     const { abas } = montar();
-    expect([...abas.keys()]).toEqual(["usuarios", "reservas", "config", "feriados", "orientadores"]);
+    expect([...abas.keys()]).toEqual(["usuarios", "reservas", "config", "feriados", "orientadores", "avisos"]);
     expect(abas.get("usuarios")!.linhas[0]).toContain("foto");
     expect(abas.get("reservas")!.linhas[0]).toContain("excecoes");
     expect(abas.get("config")!.objetos().find((c) => c.chave === "dominios")?.valor).toBe("gmail.com");
@@ -432,6 +435,50 @@ describe("apps-script/Code.gs", () => {
       expect(chamar("habilitar", admin, { email: "coordenacao.ppg@gmail.com", habilitado: false }).erro.codigo).toBe("sem-permissao");
       expect(chamar("habilitar", admin, { email: "ninguem@gmail.com", habilitado: true }).erro.codigo).toBe("discente-inexistente");
       expect(chamar("habilitar", admin, { email: "zeca@gmail.com", habilitado: "sim" }).erro.codigo).toBe("dados-invalidos");
+    });
+  });
+
+  describe("mural de avisos", () => {
+    it("lets admins publish up to three notices that everyone reads, newest first", () => {
+      const { chamar, usuario, abas } = montar();
+      const admin = usuario("coordenacao.ppg@gmail.com", "Coordenação", { admin: true });
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+
+      expect(chamar("publicarAviso", ana, { texto: "Oi" }).erro.codigo).toBe("sem-permissao");
+      expect(chamar("publicarAviso", admin, { texto: "   " }).erro.codigo).toBe("dados-invalidos");
+      expect(chamar("publicarAviso", admin, { texto: "x".repeat(281) }).erro.codigo).toBe("dados-invalidos");
+
+      const primeiro = chamar("publicarAviso", admin, { texto: "  Sala fechada na sexta.\r\nVoltamos às 10h.  " }).dados;
+      expect(primeiro).toMatchObject({ texto: "Sala fechada na sexta.\nVoltamos às 10h.", autor: "Coordenação" });
+      chamar("publicarAviso", admin, { texto: "Segundo" });
+      chamar("publicarAviso", admin, { texto: "=Terceiro" });
+      expect(chamar("publicarAviso", admin, { texto: "Quarto" }).erro.codigo).toBe("limite-avisos");
+
+      const lidos = chamar("avisos", ana).dados;
+      expect(lidos).toHaveLength(3);
+      expect(lidos.map((a: { texto: string }) => a.texto)).toContain("=Terceiro");
+      expect(abas.get("avisos")!.linhas[3][1]).toBe("'=Terceiro");
+    });
+
+    it("lets admins delete a notice, making room for another", () => {
+      const { chamar, usuario } = montar();
+      const admin = usuario("coordenacao.ppg@gmail.com", "Coordenação", { admin: true });
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      const ids = ["Um", "Dois", "Três"].map((texto) => chamar("publicarAviso", admin, { texto }).dados.id);
+
+      expect(chamar("apagarAviso", ana, { id: ids[1] }).erro.codigo).toBe("sem-permissao");
+      const restantes = chamar("apagarAviso", admin, { id: ids[1] }).dados;
+      expect(restantes.map((a: { texto: string }) => a.texto).sort()).toEqual(["Três", "Um"]);
+      expect(chamar("publicarAviso", admin, { texto: "Quatro" }).ok).toBe(true);
+      expect(chamar("apagarAviso", admin, { id: "a_inexistente" }).erro.codigo).toBe("sem-datas");
+    });
+
+    it("creates the avisos tab on first use in sheets made before it", () => {
+      const { chamar, usuario, abas } = montar();
+      abas.delete("avisos");
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      expect(chamar("avisos", ana).dados).toEqual([]);
+      expect(abas.get("avisos")!.linhas[0]).toEqual(["id", "texto", "criado_por", "nome_autor", "criado_em"]);
     });
   });
 
