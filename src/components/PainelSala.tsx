@@ -1,15 +1,12 @@
 import { motion } from "framer-motion";
 import { useState, type ReactNode } from "react";
-import qrPix from "../assets/pix-qrcode.svg";
+import qrPix from "../assets/pix-qrcode.png";
 import { descreverAgua, ehAgua, emEstoque, MAX_ITENS_ESTOQUE, MAX_NOME_ITEM, MAX_OBS_ITEM, MAX_QUANTIDADE, validarEstoque } from "../domain/estoque";
 import type { ItemEstoque, Usuario } from "../domain/tipos";
 import { useEstoque, useSalvarEstoque } from "../lib/consultas";
 import { Botao, cx, IconeMais, IconeMenos, IconeSeta, IconeX, useToast } from "./ui";
 
-/**
- * Pix da sala. O QR code é um arquivo fixo: para trocar, substitua src/assets/pix-qrcode.svg
- * (ou aponte o import para um .png com o QR do banco).
- */
+/** Pix da sala. O QR code é um arquivo fixo: para trocar, substitua src/assets/pix-qrcode.png. */
 const TEXTO_PIX = "Contribua com o espaço. O valor arrecadado é revertido mensalmente para água, café e outras necessidades. Esse espaço também é seu.";
 
 const PAGINAS = [
@@ -288,9 +285,11 @@ function Contador({ nome, valor, aoMudar }: { nome: string; valor: number | null
 function Pix() {
   return (
     <div className="mt-3 text-center">
-      <div className="mx-auto w-fit rounded-2xl border border-borda bg-white p-2.5">
-        <img src={qrPix} alt="QR code do Pix para contribuir com a sala" className="size-36" />
+      <div className="mx-auto w-fit rounded-2xl border border-borda bg-white p-3">
+        <img src={qrPix} alt="QR code do Pix para contribuir com a sala" className="size-40" />
       </div>
+      <p className="mt-2 text-xs font-medium text-texto">Abra o app do seu banco, vá em Pix → Ler QR code e aponte para a imagem.</p>
+      <p className="text-[11px] text-suave">Funciona em qualquer banco. A câmera do celular sozinha não paga.</p>
       <p className="mt-3 text-sm leading-relaxed text-suave">{TEXTO_PIX}</p>
     </div>
   );

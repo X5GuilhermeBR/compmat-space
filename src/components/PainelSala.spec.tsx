@@ -41,6 +41,7 @@ describe("PainelSala", () => {
     await userEvent.click(screen.getByRole("button", { name: "Contribua" }));
     expect(screen.getByRole("img", { name: /QR code do Pix/ })).toBeInTheDocument();
     expect(screen.getByText(/Contribua com o espaço/)).toBeInTheDocument();
+    expect(screen.getByText(/app do seu banco/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Próximo" }));
     expect(screen.getByRole("group", { name: /Ocupação/ })).toBeVisible();
