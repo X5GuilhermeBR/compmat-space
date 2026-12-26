@@ -45,6 +45,7 @@ O menu do avatar tem esses atalhos e o "Restaurar dados fictícios".
 | O quê | Arquivo |
 |---|---|
 | Datas do semestre, feriados, domínios aceitos | `src/config/app.ts` |
+| Anexos (PDFs exibidos no menu do perfil) | `src/config/documentos.ts` e `public/documentos/` |
 | Posição e numeração das baias | `src/config/planta.ts` |
 | Regras de reserva e cancelamento | `src/domain/regras.ts` |
 | Recorrência (dias da semana, dia sim dia não…) | `src/domain/reservas.ts` |

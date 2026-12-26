@@ -18,8 +18,11 @@ import { CarrosselBaias } from "../components/CarrosselBaias";
 import { GerenciarUsuarios } from "../components/GerenciarUsuarios";
 import { GerenciarMural, MuralAvisos } from "../components/MuralAvisos";
 import { PainelSala } from "../components/PainelSala";
+import { Documentos } from "./Documentos";
 import { CHAVES, useAgora, useAvisos, useEstoque, useOcupacao, useSair, useTodosUsuarios } from "../lib/consultas";
 import { relogioSimulado } from "../lib/relogio";
+
+type Secao = "mapa" | "anexos";
 
 interface Selecao {
   data: DataISO;
@@ -34,7 +37,13 @@ function lerUrl(): Selecao | null {
   return { data, turno: turno && TURNOS.includes(turno) ? turno : "manha" };
 }
 
-function escreverUrl(selecao: Selecao | null) {
+function lerSecaoUrl(): { secao: Secao; docId: string | null } {
+  const p = new URLSearchParams(window.location.search);
+  const secao: Secao = p.get("secao") === "anexos" ? "anexos" : "mapa";
+  return { secao, docId: secao === "anexos" ? p.get("doc") : null };
+}
+
+function escreverUrl(selecao: Selecao | null, secao: Secao, docId: string | null) {
   const p = new URLSearchParams(window.location.search);
   if (selecao) {
     p.set("data", selecao.data);
@@ -42,6 +51,14 @@ function escreverUrl(selecao: Selecao | null) {
   } else {
     p.delete("data");
     p.delete("turno");
+  }
+  if (secao === "anexos") {
+    p.set("secao", "anexos");
+    if (docId) p.set("doc", docId);
+    else p.delete("doc");
+  } else {
+    p.delete("secao");
+    p.delete("doc");
   }
   const qs = p.toString();
   window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
@@ -69,6 +86,9 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
   const reservas = useMemo(() => ocupacao.data ?? [], [ocupacao.data]);
 
   const [selecao, setSelecao] = useState<Selecao | null>(lerUrl);
+  const [secaoInicial] = useState(lerSecaoUrl);
+  const [secao, setSecao] = useState<Secao>(secaoInicial.secao);
+  const [docId, setDocId] = useState<string | null>(secaoInicial.docId);
   const atual: Selecao = selecao ?? { data: momento.data, turno: momento.turno };
   const seguindoAgora = selecao === null;
 
@@ -83,7 +103,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
   const estoque = useEstoque();
   const telaEstreita = useTelaEstreita();
 
-  useEffect(() => escreverUrl(selecao), [selecao]);
+  useEffect(() => escreverUrl(selecao, secao, docId), [selecao, secao, docId]);
 
   const hoje = momento.hoje;
   const minhaBaia = baiaDoDiscente(reservas, usuario.email, SEMESTRE, hoje);
@@ -135,15 +155,24 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
   };
 
   return (
-    <div className="min-h-dvh pb-16">
+    <div className={cx("min-h-dvh", secao === "mapa" ? "pb-16" : "pb-4")}>
       <Cabecalho
         usuario={usuario}
+        aoInicio={() => setSecao("mapa")}
         aoReservar={() => abrirReserva({ turno: atual.turno })}
         aoMinhas={() => setMinhasAbertas(true)}
+        aoDocumentos={() => setSecao("anexos")}
         aoUsuarios={() => setUsuariosAbertos(true)}
         aoMural={() => setMuralAberto(true)}
       />
 
+      {secao === "anexos" ? (
+        <Documentos
+          documentoInicialId={docId}
+          aoSelecionarDocumento={setDocId}
+          aoVoltar={() => setSecao("mapa")}
+        />
+      ) : (
       <main className="mx-auto max-w-7xl space-y-4 px-4 pt-4 sm:px-6">
         <MuralAvisos usuario={usuario} aoGerenciar={() => setMuralAberto(true)} />
 
@@ -335,6 +364,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
           </aside>
         </div>
       </main>
+      )}
 
       {telaEstreita && (
         <Dialogo
@@ -516,33 +546,43 @@ function EsqueletoPlanta() {
 
 function Cabecalho({
   usuario,
+  aoInicio,
   aoReservar,
   aoMinhas,
+  aoDocumentos,
   aoUsuarios,
   aoMural,
 }: {
   usuario: Usuario;
+  aoInicio: () => void;
   aoReservar: () => void;
   aoMinhas: () => void;
+  aoDocumentos: () => void;
   aoUsuarios: () => void;
   aoMural: () => void;
 }) {
   return (
     <header className="sticky top-0 z-30 border-b border-borda bg-bg/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
-        <Logo className="h-6" />
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <span className="truncate text-[15px] font-semibold leading-tight tracking-tight">{NOME_SALA}</span>
-            <span
-              title="Versão de testes: ainda não é a versão oficial"
-              className="shrink-0 rounded-md border border-[#F7A21B]/40 bg-[#F7A21B]/15 px-1.5 py-px text-[10px] font-bold leading-4 tracking-wider text-[#B86E00] dark:text-[#F7A21B]"
-            >
-              BETA
-            </span>
+        <button
+          type="button"
+          onClick={aoInicio}
+          className="flex min-w-0 cursor-pointer items-center gap-3 rounded-xl text-left transition hover:opacity-85"
+        >
+          <Logo className="h-6" />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="truncate text-[15px] font-semibold leading-tight tracking-tight">{NOME_SALA}</span>
+              <span
+                title="Versão de testes: ainda não é a versão oficial"
+                className="shrink-0 rounded-md border border-[#F7A21B]/40 bg-[#F7A21B]/15 px-1.5 py-px text-[10px] font-bold leading-4 tracking-wider text-[#B86E00] dark:text-[#F7A21B]"
+              >
+                BETA
+              </span>
+            </div>
+            <div className="mt-1 text-xs text-suave">Semestre {SEMESTRE.rotulo}</div>
           </div>
-          <div className="mt-1 text-xs text-suave">Semestre {SEMESTRE.rotulo}</div>
-        </div>
+        </button>
 
         <div className="ml-auto flex items-center gap-2">
           <div className="hidden sm:block">
@@ -554,7 +594,7 @@ function Cabecalho({
             <IconeMais />
             <span className="hidden sm:inline">Reservar mesa</span>
           </Botao>
-          <MenuUsuario usuario={usuario} aoMinhas={aoMinhas} aoUsuarios={aoUsuarios} aoMural={aoMural} />
+          <MenuUsuario usuario={usuario} aoMinhas={aoMinhas} aoDocumentos={aoDocumentos} aoUsuarios={aoUsuarios} aoMural={aoMural} />
         </div>
       </div>
     </header>
@@ -564,11 +604,13 @@ function Cabecalho({
 function MenuUsuario({
   usuario,
   aoMinhas,
+  aoDocumentos,
   aoUsuarios,
   aoMural,
 }: {
   usuario: Usuario;
   aoMinhas: () => void;
+  aoDocumentos: () => void;
   aoUsuarios: () => void;
   aoMural: () => void;
 }) {
@@ -591,6 +633,8 @@ function MenuUsuario({
     const p = new URLSearchParams(window.location.search);
     p.delete("data");
     p.delete("turno");
+    p.delete("secao");
+    p.delete("doc");
     if (valor) p.set("agora", valor);
     else p.delete("agora");
     window.location.search = p.toString();
@@ -635,6 +679,14 @@ function MenuUsuario({
               }}
             >
               Minhas reservas
+            </ItemMenu>
+            <ItemMenu
+              onClick={() => {
+                setAberto(false);
+                aoDocumentos();
+              }}
+            >
+              Anexos
             </ItemMenu>
             {usuario.admin && (
               <ItemMenu
