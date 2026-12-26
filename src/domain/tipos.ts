@@ -109,3 +109,23 @@ export interface ItemEstoque {
 /** O mural mostra no máximo 3 avisos, de até 280 caracteres. */
 export const MAX_AVISOS = 3;
 export const MAX_TEXTO_AVISO = 280;
+
+/** Anexo exibido em Menu do perfil → Anexos (PDF local, URL direta ou Google Drive). */
+export interface Anexo {
+  id: string;
+  titulo: string;
+  descricao?: string;
+  url: string;
+  categoria?: string;
+  /** Data/hora ISO da última alteração (ou texto livre digitado na planilha). */
+  atualizadoEm?: string;
+}
+
+/** Campos enviados pelo admin ao criar ou editar um anexo. */
+export interface DadosAnexo {
+  id?: string;
+  titulo: string;
+  descricao?: string;
+  url: string;
+  categoria?: string;
+}

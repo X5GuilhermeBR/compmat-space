@@ -168,6 +168,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
 
       {secao === "anexos" ? (
         <Documentos
+          usuario={usuario}
           documentoInicialId={docId}
           aoSelecionarDocumento={setDocId}
           aoVoltar={() => setSecao("mapa")}

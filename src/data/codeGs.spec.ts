@@ -146,7 +146,7 @@ const pedido = (extra: Record<string, unknown> = {}) => ({
 describe("apps-script/Code.gs", () => {
   it("setup creates the sheets with headers, config and holidays", () => {
     const { abas } = montar();
-    expect([...abas.keys()]).toEqual(["usuarios", "reservas", "config", "feriados", "orientadores", "avisos", "estoque"]);
+    expect([...abas.keys()]).toEqual(["usuarios", "reservas", "config", "feriados", "orientadores", "avisos", "estoque", "anexos"]);
     expect(abas.get("usuarios")!.linhas[0]).toContain("foto");
     expect(abas.get("reservas")!.linhas[0]).toContain("excecoes");
     expect(abas.get("config")!.objetos().find((c) => c.chave === "dominios")?.valor).toBe("gmail.com");
@@ -537,6 +537,46 @@ describe("apps-script/Code.gs", () => {
       const ana = usuario("ana.souza@gmail.com", "Ana Souza");
       expect(chamar("avisos", ana).dados).toEqual([]);
       expect(abas.get("avisos")!.linhas[0]).toEqual(["id", "texto", "criado_por", "nome_autor", "criado_em"]);
+    });
+  });
+
+  describe("anexos", () => {
+    it("creates the anexos tab on first use with the initial UERJ resolution", () => {
+      const { chamar, usuario, abas } = montar();
+      abas.delete("anexos");
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      const lista = chamar("anexos", ana).dados;
+      expect(lista).toHaveLength(1);
+      expect(lista[0]).toMatchObject({ id: "deliberacao-uerj-12-2023", titulo: "Deliberação UERJ nº12/2023" });
+      expect(abas.get("anexos")!.linhas[0]).toEqual(["id", "titulo", "descricao", "url", "categoria", "atualizado_em", "atualizado_por"]);
+    });
+
+    it("lets only admins create, edit, and delete anexos, validating URLs and escaping formulas", () => {
+      const { chamar, usuario, abas } = montar();
+      const admin = usuario("coordenacao.ppg@gmail.com", "Coordenação", { admin: true });
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+
+      expect(chamar("salvarAnexo", ana, { anexo: { titulo: "Oi", url: "https://a.com/x.pdf" } }).erro.codigo).toBe("sem-permissao");
+      expect(chamar("salvarAnexo", admin, { anexo: { titulo: "", url: "https://a.com/x.pdf" } }).erro.codigo).toBe("dados-invalidos");
+      expect(chamar("salvarAnexo", admin, { anexo: { titulo: "Mal", url: "javascript:alert(1)" } }).erro.codigo).toBe("dados-invalidos");
+
+      const criado = chamar("salvarAnexo", admin, {
+        anexo: { titulo: "=Formula", descricao: "Resumo", url: "https://exemplo.com/a.pdf", categoria: "Normas" },
+      }).dados;
+      expect(criado).toMatchObject({ titulo: "=Formula", descricao: "Resumo", url: "https://exemplo.com/a.pdf", categoria: "Normas" });
+      const linhaCriada = abas.get("anexos")!.linhas[2];
+      expect(linhaCriada[1]).toBe("'=Formula");
+
+      const editado = chamar("salvarAnexo", admin, {
+        anexo: { id: criado.id, titulo: "Editado", url: "https://exemplo.com/b.pdf" },
+      }).dados;
+      expect(editado).toMatchObject({ id: criado.id, titulo: "Editado", url: "https://exemplo.com/b.pdf" });
+      expect(editado.descricao).toBeUndefined();
+
+      expect(chamar("apagarAnexo", ana, { id: criado.id }).erro.codigo).toBe("sem-permissao");
+      const restantes = chamar("apagarAnexo", admin, { id: criado.id }).dados;
+      expect(restantes.some((a: { id: string }) => a.id === criado.id)).toBe(false);
+      expect(chamar("apagarAnexo", admin, { id: "d_inexistente" }).erro.codigo).toBe("sem-datas");
     });
   });
 

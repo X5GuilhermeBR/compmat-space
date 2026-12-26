@@ -1,32 +1,13 @@
-export interface Documento {
-  /** Identificador curto usado na URL (?secao=anexos&doc=id). */
-  id: string;
-  /** Título exibido na barra lateral e no topo do leitor. */
-  titulo: string;
-  /** Descrição curta opcional exibida abaixo do título. */
-  descricao?: string;
-  /** Categoria opcional para agrupar itens na barra lateral (ex.: "Normas", "Tutoriais"). */
-  categoria?: string;
-  /**
-   * Caminho do arquivo PDF em `public/documentos/` (ex.: "./documentos/regimento.pdf"),
-   * URL direta de um PDF externo ou link de compartilhamento do Google Drive.
-   */
-  url: string;
-  /** Data de atualização opcional para exibição (ex.: "10/03/2027"). */
-  atualizadoEm?: string;
-}
+import type { Anexo } from "../domain/tipos";
+
+export type Documento = Anexo;
 
 /**
- * Lista de anexos exibidos em Menu do perfil → Anexos.
- *
- * Para adicionar um PDF local:
- * 1. Coloque o arquivo em `public/documentos/meu-arquivo.pdf`.
- * 2. Adicione uma entrada abaixo com `url: "./documentos/meu-arquivo.pdf"`.
- *
- * Também aceita links do Google Drive (ex.: "https://drive.google.com/file/d/ID/view")
- * ou URLs diretas de PDFs hospedados fora do repositório.
+ * Anexos iniciais usados no modo de demonstração (`mock`) e como semente da aba `anexos`
+ * na planilha Google. Em produção, quem gerencia a lista são os admins direto pelo app
+ * (Menu do perfil → Anexos) ou pela aba `anexos` da planilha.
  */
-export const DOCUMENTOS: Documento[] = [
+export const DOCUMENTOS: Anexo[] = [
   {
     id: "deliberacao-uerj-12-2023",
     titulo: "Deliberação UERJ nº12/2023",

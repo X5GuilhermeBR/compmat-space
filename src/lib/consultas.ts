@@ -5,7 +5,7 @@ import { repositorio } from "../data";
 import { EVENTO_SESSAO_EXPIRADA } from "../data/repositorio";
 import { momentoPadrao, type Momento } from "../domain/calendario";
 import type { PedidoReserva } from "../domain/regras";
-import type { DataISO, ItemEstoque, Usuario } from "../domain/tipos";
+import type { Anexo, DadosAnexo, DataISO, ItemEstoque, Usuario } from "../domain/tipos";
 import { agora } from "./relogio";
 
 export const CHAVES = {
@@ -16,6 +16,7 @@ export const CHAVES = {
   todosUsuarios: ["todosUsuarios"] as const,
   avisos: ["avisos"] as const,
   estoque: ["estoque"] as const,
+  anexos: ["anexos"] as const,
 };
 
 export function useSessao() {
@@ -89,6 +90,35 @@ export function useSalvarEstoque() {
   return useMutation({
     mutationFn: (itens: ItemEstoque[]) => repositorio.salvarEstoque(itens),
     onSuccess: (itens) => cliente.setQueryData(CHAVES.estoque, itens),
+  });
+}
+
+/** Anexos (PDFs e links) guardados na planilha. Recarrega no "Atualizar" ou ao abrir a tela. */
+export function useAnexos() {
+  return useQuery({ queryKey: CHAVES.anexos, queryFn: () => repositorio.anexos(), staleTime: Infinity });
+}
+
+export function useSalvarAnexo() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (anexo: DadosAnexo) => repositorio.salvarAnexo(anexo),
+    onSuccess: (salvo) => {
+      cliente.setQueryData<Anexo[]>(CHAVES.anexos, (lista = []) => {
+        const i = lista.findIndex((a) => a.id === salvo.id);
+        if (i >= 0) return lista.map((a) => (a.id === salvo.id ? salvo : a));
+        return [...lista, salvo];
+      });
+    },
+    onSettled: () => cliente.invalidateQueries({ queryKey: CHAVES.anexos }),
+  });
+}
+
+export function useApagarAnexo() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => repositorio.apagarAnexo(id),
+    onSuccess: (restantes) => cliente.setQueryData(CHAVES.anexos, restantes),
+    onSettled: () => cliente.invalidateQueries({ queryKey: CHAVES.anexos }),
   });
 }
 

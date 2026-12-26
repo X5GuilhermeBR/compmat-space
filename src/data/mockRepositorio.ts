@@ -1,10 +1,11 @@
 import { DOMINIOS_PERMITIDOS, SEMESTRE } from "../config/app";
+import { MAX_ANEXOS, validarAnexo } from "../domain/anexos";
 import { momentoNaSala } from "../domain/datas";
 import { validarEstoque } from "../domain/estoque";
 import { cancelarReserva, ErroRegra, filtrarPrivacidade, planejarReserva, type PedidoReserva } from "../domain/regras";
-import { MAX_AVISOS, MAX_TEXTO_AVISO, type Aviso, type ItemEstoque, type Reserva, type Usuario } from "../domain/tipos";
+import { MAX_AVISOS, MAX_TEXTO_AVISO, type Anexo, type Aviso, type DadosAnexo, type ItemEstoque, type Reserva, type Usuario } from "../domain/tipos";
 import { agora } from "../lib/relogio";
-import { dadosIniciais, estoqueInicial, ORIENTADORES } from "./mock";
+import { anexosIniciais, dadosIniciais, estoqueInicial, ORIENTADORES } from "./mock";
 import type { Repositorio, ResultadoReserva } from "./repositorio";
 
 interface Banco {
@@ -14,6 +15,8 @@ interface Banco {
   avisos?: Aviso[];
   /** Idem para o estoque da sala. */
   estoque?: ItemEstoque[];
+  /** Idem para os anexos. */
+  anexos?: Anexo[];
 }
 
 const CHAVE_BANCO = "mapa-baias:banco:v1";
@@ -176,6 +179,55 @@ export class MockRepositorio implements Repositorio {
     this.banco.estoque = validos;
     this.salvar();
     return validos;
+  }
+
+  private listaAnexos(): Anexo[] {
+    return this.banco.anexos ?? anexosIniciais();
+  }
+
+  async anexos() {
+    await esperar(this.latenciaMs / 2);
+    this.autor();
+    return [...this.listaAnexos()];
+  }
+
+  async salvarAnexo(bruto: DadosAnexo) {
+    await esperar(this.latenciaMs / 2);
+    const autor = this.autor();
+    if (!autor.admin) throw new ErroRegra("sem-permissao", "Só administradores gerenciam os anexos.");
+    const dados = validarAnexo(bruto);
+    const atual = [...this.listaAnexos()];
+    const atualizadoEm = new Date().toISOString();
+
+    if (bruto.id) {
+      const i = atual.findIndex((a) => a.id === bruto.id);
+      if (i < 0) throw new ErroRegra("sem-datas", "Anexo não encontrado.");
+      const salvo: Anexo = { id: bruto.id, ...dados, atualizadoEm };
+      atual[i] = salvo;
+      this.banco.anexos = atual;
+      this.salvar();
+      return salvo;
+    }
+
+    if (atual.length >= MAX_ANEXOS) throw new ErroRegra("dados-invalidos", `No máximo ${MAX_ANEXOS} anexos.`);
+    const salvo: Anexo = {
+      id: `d_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      ...dados,
+      atualizadoEm,
+    };
+    this.banco.anexos = [...atual, salvo];
+    this.salvar();
+    return salvo;
+  }
+
+  async apagarAnexo(id: string) {
+    await esperar(this.latenciaMs / 2);
+    if (!this.autor().admin) throw new ErroRegra("sem-permissao", "Só administradores gerenciam os anexos.");
+    const atual = this.listaAnexos();
+    if (!atual.some((a) => a.id === id)) throw new ErroRegra("sem-datas", "Anexo não encontrado.");
+    this.banco.anexos = atual.filter((a) => a.id !== id);
+    this.salvar();
+    return [...this.banco.anexos];
   }
 
   async orientadores() {

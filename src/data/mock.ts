@@ -1,4 +1,5 @@
-import type { Aviso, ItemEstoque, Nivel, Regra, Reserva, Turno, Usuario } from "../domain/tipos";
+import { DOCUMENTOS } from "../config/documentos";
+import type { Anexo, Aviso, ItemEstoque, Nivel, Regra, Reserva, Turno, Usuario } from "../domain/tipos";
 
 /** Pessoas e reservas fictícias de 2027/1 para a demonstração. */
 
@@ -81,7 +82,7 @@ const SEM_RESERVA: Usuario[] = [
   { email: "pedro.henrique@gmail.com", nome: "Pedro Henrique", habilitado: true, admin: false },
 ];
 
-export function dadosIniciais(): { usuarios: Usuario[]; reservas: Reserva[]; avisos: Aviso[]; estoque: ItemEstoque[] } {
+export function dadosIniciais(): { usuarios: Usuario[]; reservas: Reserva[]; avisos: Aviso[]; estoque: ItemEstoque[]; anexos: Anexo[] } {
   const criadoEm = "2027-02-20T12:00:00.000Z";
   const reservas: Reserva[] = SEMENTES.map((s, i) => ({
     id: `r_demo_${String(i + 1).padStart(2, "0")}`,
@@ -109,7 +110,12 @@ export function dadosIniciais(): { usuarios: Usuario[]; reservas: Reserva[]; avi
     },
     { id: "a_demo_2", texto: "A sala 6145 fica fechada para limpeza na sexta, 19/03, das 8h às 10h.", autor: "Secretaria do PPG", criadoEm: "2027-02-21T12:00:00.000Z" },
   ];
-  return { usuarios: [...ADMINS_DEMO, ...discentes, ...SEM_RESERVA, ...PENDENTES_DEMO], reservas, avisos, estoque: estoqueInicial() };
+  return { usuarios: [...ADMINS_DEMO, ...discentes, ...SEM_RESERVA, ...PENDENTES_DEMO], reservas, avisos, estoque: estoqueInicial(), anexos: anexosIniciais() };
+}
+
+/** Mesma linha com que a aba `anexos` nasce na planilha. */
+export function anexosIniciais(): Anexo[] {
+  return DOCUMENTOS.map((d) => ({ ...d, atualizadoEm: "2026-12-25T00:00:00.000Z" }));
 }
 
 /** Mesmas linhas com que a aba `estoque` nasce na planilha, com números de demonstração. */

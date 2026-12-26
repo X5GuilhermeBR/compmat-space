@@ -1,5 +1,5 @@
 import type { PedidoReserva } from "../domain/regras";
-import type { Aviso, DataISO, ItemEstoque, Reserva, Usuario } from "../domain/tipos";
+import type { Anexo, Aviso, DadosAnexo, DataISO, ItemEstoque, Reserva, Usuario } from "../domain/tipos";
 
 export interface ResultadoReserva {
   reserva: Reserva;
@@ -33,6 +33,12 @@ export interface Repositorio {
   estoque(): Promise<ItemEstoque[]>;
   /** Troca a lista inteira e devolve como ficou. Só admin. */
   salvarEstoque(itens: ItemEstoque[]): Promise<ItemEstoque[]>;
+  /** Anexos (PDFs e links) guardados na aba `anexos` da planilha. */
+  anexos(): Promise<Anexo[]>;
+  /** Cria (sem `id`) ou edita (com `id`) um anexo. Só admin. */
+  salvarAnexo(anexo: DadosAnexo): Promise<Anexo>;
+  /** Remove um anexo pelo `id` e devolve os que sobraram. Só admin. */
+  apagarAnexo(id: string): Promise<Anexo[]>;
   /** Lista fechada de orientadores. Vazia quando a coordenação ainda não cadastrou nenhum (campo livre). */
   orientadores(): Promise<string[]>;
   reservar(pedido: PedidoReserva): Promise<ResultadoReserva>;

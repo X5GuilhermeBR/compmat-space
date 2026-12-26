@@ -1,15 +1,15 @@
 /**
  * Mapa de Mesas · API em Google Apps Script sobre a Google Planilha.
  *
- * Abas: `usuarios`, `reservas`, `config`, `feriados`, `orientadores`, `avisos` e `estoque` (crie as que faltam rodando
- * `setup()`; as de avisos e estoque também são criadas sozinhas no primeiro uso).
+ * Abas: `usuarios`, `reservas`, `config`, `feriados`, `orientadores`, `avisos`, `estoque` e `anexos` (crie as que faltam rodando
+ * `setup()`; as de avisos, estoque e anexos também são criadas sozinhas no primeiro uso).
  * Publicação: Implantar → Nova implantação → App da Web, executar como "Eu", acesso "Qualquer pessoa".
  * Propriedade do script obrigatória: GOOGLE_CLIENT_ID (o mesmo VITE_GOOGLE_CLIENT_ID da página).
  * Opcional: PLANILHA_ID, quando o script não estiver vinculado à planilha.
  *
  * Toda chamada é um POST com `Content-Type: text/plain` e corpo JSON:
  *   { "acao": "eu" | "ocupacao" | "usuarios" | "todosUsuarios" | "habilitar" | "avisos" | "publicarAviso" | "apagarAviso" | "estoque" | "salvarEstoque"
- *            | "orientadores" | "reservar" | "cancelar",
+ *            | "anexos" | "salvarAnexo" | "apagarAnexo" | "orientadores" | "reservar" | "cancelar",
  *     "token": "<ID token do Google>", ... }
  * Resposta: { "ok": true, "dados": ... } ou { "ok": false, "erro": { "codigo", "mensagem", "conflitos"? } }.
  *
@@ -58,6 +58,7 @@ var COLUNAS = {
   orientadores: ["nome"],
   avisos: ["id", "texto", "criado_por", "nome_autor", "criado_em"],
   estoque: ["item", "quantidade", "observacao"],
+  anexos: ["id", "titulo", "descricao", "url", "categoria", "atualizado_em", "atualizado_por"],
 };
 
 /** Igual a src/domain/estoque.ts. */
@@ -66,11 +67,29 @@ var MAX_NOME_ITEM = 40;
 var MAX_OBS_ITEM = 80;
 var MAX_QUANTIDADE = 999;
 
-/** Linhas com que a aba nasce. O admin muda as quantidades direto na planilha. */
+/** Igual a src/domain/anexos.ts. */
+var MAX_ANEXOS = 50;
+var MAX_TITULO_ANEXO = 120;
+var MAX_DESCRICAO_ANEXO = 280;
+var MAX_CATEGORIA_ANEXO = 40;
+var MAX_URL_ANEXO = 1000;
+
+/** Linhas com que as abas nascem. */
 var LINHAS_PADRAO = {
   estoque: [
     ["Galões de água", "0", ""],
     ["Pacotes de café", "0", ""],
+  ],
+  anexos: [
+    [
+      "deliberacao-uerj-12-2023",
+      "Deliberação UERJ nº12/2023",
+      "Regulamento do PPG-CompMat (IME/UERJ): normas gerais, créditos, qualificação e defesa.",
+      "https://ccomp.ime.uerj.br/wp-content/uploads/2023/07/Delibera%C3%A7%C3%A3o-UERJ-12-2023.pdf",
+      "",
+      "2026-12-25T00:00:00.000Z",
+      "",
+    ],
   ],
 };
 
@@ -162,6 +181,9 @@ function executar(corpo) {
     apagarAviso: acaoApagarAviso,
     estoque: acaoEstoque,
     salvarEstoque: acaoSalvarEstoque,
+    anexos: acaoAnexos,
+    salvarAnexo: acaoSalvarAnexo,
+    apagarAnexo: acaoApagarAnexo,
     orientadores: acaoOrientadores,
     reservar: acaoReservar,
     cancelar: acaoCancelar,
@@ -534,6 +556,118 @@ function lerEstoque() {
       var n = parseInt(String(l.valores.quantidade || "").replace(/\D+/g, ""), 10);
       return { item: l.valores.item, quantidade: isNaN(n) ? null : n, observacao: l.valores.observacao || undefined };
     });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Anexos (PDFs e links): só admins criam, editam ou apagam; todos os liberados leem
+// ---------------------------------------------------------------------------------------------
+
+function ehUrlAnexoValida(url) {
+  if (/^https?:\/\/\S+$/i.test(url)) return true;
+  if (/^\.\/documentos\/[^\s]+$/i.test(url) && url.indexOf("..") < 0) return true;
+  return false;
+}
+
+/** Valida os campos de um anexo. Igual a validarAnexo em src/domain/anexos.ts. */
+function validarAnexo(bruto) {
+  if (!bruto || typeof bruto !== "object") throw erro("dados-invalidos", "Dados do anexo ausentes.");
+  var titulo = String(bruto.titulo || "").replace(/\s+/g, " ").trim();
+  var descricao = String(bruto.descricao || "").replace(/\r\n?/g, "\n").trim();
+  var url = String(bruto.url || "").trim();
+  var categoria = String(bruto.categoria || "").replace(/\s+/g, " ").trim();
+
+  if (!titulo) throw erro("dados-invalidos", "Informe o título do anexo.");
+  if (titulo.length > MAX_TITULO_ANEXO) throw erro("dados-invalidos", "O título pode ter no máximo " + MAX_TITULO_ANEXO + " caracteres.");
+  if (descricao.length > MAX_DESCRICAO_ANEXO) throw erro("dados-invalidos", "A descrição pode ter no máximo " + MAX_DESCRICAO_ANEXO + " caracteres.");
+  if (!url) throw erro("dados-invalidos", "Informe o link do PDF.");
+  if (url.length > MAX_URL_ANEXO) throw erro("dados-invalidos", "O link pode ter no máximo " + MAX_URL_ANEXO + " caracteres.");
+  if (!ehUrlAnexoValida(url)) throw erro("dados-invalidos", "Use um link https://, http:// ou um caminho ./documentos/arquivo.pdf.");
+  if (categoria.length > MAX_CATEGORIA_ANEXO) throw erro("dados-invalidos", "A categoria pode ter no máximo " + MAX_CATEGORIA_ANEXO + " caracteres.");
+
+  var limpo = { titulo: titulo, url: url };
+  if (descricao) limpo.descricao = descricao;
+  if (categoria) limpo.categoria = categoria;
+  return limpo;
+}
+
+function paraAnexo(v) {
+  var anexo = { id: v.id, titulo: v.titulo, url: v.url };
+  if (v.descricao) anexo.descricao = v.descricao;
+  if (v.categoria) anexo.categoria = v.categoria;
+  if (v.atualizado_em) anexo.atualizadoEm = v.atualizado_em;
+  return anexo;
+}
+
+function lerAnexos() {
+  garantirAba("anexos");
+  return lerTabela("anexos")
+    .linhas.filter(function (l) {
+      return l.valores.id && l.valores.titulo && l.valores.url;
+    })
+    .map(function (l) {
+      return paraAnexo(l.valores);
+    });
+}
+
+function acaoAnexos(_corpo, id) {
+  exigirHabilitado(id);
+  return lerAnexos();
+}
+
+function acaoSalvarAnexo(corpo, id) {
+  var bruto = corpo.anexo;
+  if (bruto && bruto.id !== undefined && bruto.id !== null && typeof bruto.id !== "string") {
+    throw erro("dados-invalidos", "Identificador de anexo inválido.");
+  }
+  return comTrava(function () {
+    var autor = exigirHabilitado(id);
+    if (!autor.admin) throw erro("sem-permissao", "Só administradores gerenciam os anexos.");
+    var dados = validarAnexo(bruto);
+    garantirAba("anexos");
+    var tabela = lerTabela("anexos");
+    var atualizadoEm = new Date().toISOString();
+    var linhaId = bruto.id ? String(bruto.id).trim() : "";
+
+    if (linhaId) {
+      var linha = encontrarLinha(tabela, "id", linhaId);
+      if (!linha) throw erro("sem-datas", "Anexo não encontrado.");
+      linha.valores.titulo = dados.titulo;
+      linha.valores.descricao = dados.descricao || "";
+      linha.valores.url = dados.url;
+      linha.valores.categoria = dados.categoria || "";
+      linha.valores.atualizado_em = atualizadoEm;
+      linha.valores.atualizado_por = autor.email;
+      gravarLinha("anexos", tabela, linha);
+      return paraAnexo(linha.valores);
+    }
+
+    if (lerAnexos().length >= MAX_ANEXOS) throw erro("dados-invalidos", "No máximo " + MAX_ANEXOS + " anexos.");
+    var novo = {
+      id: "d_" + Utilities.getUuid().replace(/-/g, "").slice(0, 12),
+      titulo: dados.titulo,
+      descricao: dados.descricao || "",
+      url: dados.url,
+      categoria: dados.categoria || "",
+      atualizado_em: atualizadoEm,
+      atualizado_por: autor.email,
+    };
+    anexarLinha("anexos", novo);
+    return paraAnexo(novo);
+  });
+}
+
+function acaoApagarAnexo(corpo, id) {
+  if (!corpo.id || typeof corpo.id !== "string") throw erro("dados-invalidos", "Informe o anexo.");
+  return comTrava(function () {
+    var autor = exigirHabilitado(id);
+    if (!autor.admin) throw erro("sem-permissao", "Só administradores gerenciam os anexos.");
+    garantirAba("anexos");
+    var tabela = lerTabela("anexos");
+    var linha = encontrarLinha(tabela, "id", corpo.id);
+    if (!linha) throw erro("sem-datas", "Anexo não encontrado.");
+    tabela.sheet.deleteRow(linha.numero);
+    return lerAnexos();
+  });
 }
 
 function exigirHabilitado(id) {

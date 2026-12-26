@@ -189,6 +189,23 @@ describe("AppsScriptRepositorio", () => {
     expect(corpoEnviado(1)).toEqual({ acao: "salvarEstoque", token: valido, itens });
   });
 
+  it("reads, saves, and deletes anexos", async () => {
+    const anexo = { id: "d_1", titulo: "Regimento", url: "https://exemplo.com/reg.pdf" };
+    const { repo, corpoEnviado } = montar([
+      respostaJson({ ok: true, dados: ana }),
+      respostaJson({ ok: true, dados: [anexo] }),
+      respostaJson({ ok: true, dados: anexo }),
+      respostaJson({ ok: true, dados: [] }),
+    ]);
+    await repo.entrar(valido);
+    expect(await repo.anexos()).toEqual([anexo]);
+    expect(corpoEnviado(1)).toEqual({ acao: "anexos", token: valido });
+    expect(await repo.salvarAnexo({ titulo: "Regimento", url: "https://exemplo.com/reg.pdf" })).toEqual(anexo);
+    expect(corpoEnviado(2)).toEqual({ acao: "salvarAnexo", token: valido, anexo: { titulo: "Regimento", url: "https://exemplo.com/reg.pdf" } });
+    expect(await repo.apagarAnexo("d_1")).toEqual([]);
+    expect(corpoEnviado(3)).toEqual({ acao: "apagarAnexo", token: valido, id: "d_1" });
+  });
+
   it("sends the booking request and returns the server result", async () => {
     const pedido: PedidoReserva = {
       emailDiscente: ana.email,

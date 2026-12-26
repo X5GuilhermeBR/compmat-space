@@ -138,4 +138,31 @@ describe("MockRepositorio rules shared with the Apps Script", () => {
     await expect(repo.publicarAviso("Quatro")).rejects.toMatchObject({ codigo: "limite-avisos" });
     expect(await repo.apagarAviso(terceiro.id)).toHaveLength(2);
   });
+
+  it("lets only admins create, edit, and delete anexos", async () => {
+    const repo = new MockRepositorio(0);
+    await repo.entrar("ana.souza@gmail.com");
+    const iniciais = await repo.anexos();
+    expect(iniciais.map((a) => a.titulo)).toContain("Deliberação UERJ nº12/2023");
+    await expect(repo.salvarAnexo({ titulo: "X", url: "https://exemplo.com/x.pdf" })).rejects.toMatchObject({ codigo: "sem-permissao" });
+    await expect(repo.apagarAnexo(iniciais[0].id)).rejects.toMatchObject({ codigo: "sem-permissao" });
+
+    await repo.entrar("coordenacao.ppg@gmail.com");
+    const criado = await repo.salvarAnexo({
+      titulo: "  Manual  ",
+      descricao: "Guia rápido",
+      url: "https://exemplo.com/manual.pdf",
+      categoria: "Tutoriais",
+    });
+    expect(criado).toMatchObject({ titulo: "Manual", descricao: "Guia rápido", categoria: "Tutoriais" });
+    const editado = await repo.salvarAnexo({
+      id: criado.id,
+      titulo: "Manual v2",
+      url: "https://exemplo.com/manual-v2.pdf",
+    });
+    expect(editado).toMatchObject({ id: criado.id, titulo: "Manual v2", url: "https://exemplo.com/manual-v2.pdf" });
+    expect(editado.descricao).toBeUndefined();
+    const restantes = await repo.apagarAnexo(criado.id);
+    expect(restantes.some((a) => a.id === criado.id)).toBe(false);
+  });
 });

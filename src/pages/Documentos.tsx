@@ -1,40 +1,61 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useMemo, useState } from "react";
 import {
-  DOCUMENTOS,
   extrairIdGoogleDrive,
   urlDownloadDocumento,
   urlExternaDocumento,
   urlVisualizacaoDocumento,
-  type Documento,
 } from "../config/documentos";
-import { Botao, classeInput, cx, IconeBusca, IconeSeta, IconeX, Spinner, useTelaEstreita } from "../components/ui";
+import {
+  MAX_CATEGORIA_ANEXO,
+  MAX_DESCRICAO_ANEXO,
+  MAX_TITULO_ANEXO,
+  MAX_URL_ANEXO,
+  validarAnexo,
+} from "../domain/anexos";
+import type { Anexo, Usuario } from "../domain/tipos";
+import { useAnexos, useApagarAnexo, useSalvarAnexo } from "../lib/consultas";
+import { Botao, Campo, classeInput, cx, Dialogo, IconeBusca, IconeMais, IconeSeta, IconeX, Spinner, useTelaEstreita, useToast } from "../components/ui";
+
+function formatarAtualizacao(valor?: string): string | null {
+  if (!valor) return null;
+  if (/^\d{4}-\d{2}-\d{2}T/.test(valor)) {
+    const d = new Date(valor);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+    }
+  }
+  return valor;
+}
 
 export function Documentos({
-  documentos = DOCUMENTOS,
+  usuario,
   documentoInicialId = null,
   aoSelecionarDocumento,
   aoVoltar,
 }: {
-  documentos?: Documento[];
+  usuario: Usuario;
   documentoInicialId?: string | null;
   aoSelecionarDocumento?: (id: string | null) => void;
   aoVoltar: () => void;
 }) {
+  const consulta = useAnexos();
+  const documentos = useMemo(() => consulta.data ?? [], [consulta.data]);
   const telaEstreita = useTelaEstreita();
   const [busca, setBusca] = useState("");
-  const [selecionadoId, setSelecionadoId] = useState<string | null>(() =>
-    documentoInicialId && documentos.some((d) => d.id === documentoInicialId) ? documentoInicialId : null,
-  );
-  const [listaAbertaMobile, setListaAbertaMobile] = useState(() => !(documentoInicialId && documentos.some((d) => d.id === documentoInicialId)));
-  const [iframeCarregando, setIframeCarregando] = useState(
-    () => !!(documentoInicialId && documentos.some((d) => d.id === documentoInicialId)),
-  );
+  const [selecionadoId, setSelecionadoId] = useState<string | null>(documentoInicialId);
+  const [listaAbertaMobile, setListaAbertaMobile] = useState(() => !documentoInicialId);
+  const [iframeCarregadoChave, setIframeCarregadoChave] = useState<string | null>(null);
+  const [editando, setEditando] = useState<Anexo | "novo" | null>(null);
+  const [apagando, setApagando] = useState<Anexo | null>(null);
 
   const ativo = useMemo(
     () => (selecionadoId ? documentos.find((d) => d.id === selecionadoId) ?? null : null),
     [documentos, selecionadoId],
   );
+
+  const iframeChave = ativo ? `${ativo.id}:${ativo.url}` : null;
+  const iframeCarregando = iframeChave !== null && iframeCarregadoChave !== iframeChave;
 
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -51,7 +72,7 @@ export function Documentos({
 
   const grupos = useMemo(() => {
     if (!temCategorias) return [{ categoria: null as string | null, itens: filtrados }];
-    const mapa = new Map<string, Documento[]>();
+    const mapa = new Map<string, Anexo[]>();
     for (const doc of filtrados) {
       const cat = doc.categoria?.trim() || "Geral";
       const lista = mapa.get(cat);
@@ -61,17 +82,22 @@ export function Documentos({
     return [...mapa.entries()].map(([categoria, itens]) => ({ categoria, itens }));
   }, [filtrados, temCategorias]);
 
-  const escolher = (doc: Documento) => {
-    if (doc.id !== selecionadoId) setIframeCarregando(true);
+  const escolher = (doc: Anexo) => {
     setSelecionadoId(doc.id);
     aoSelecionarDocumento?.(doc.id);
     if (telaEstreita) setListaAbertaMobile(false);
+  };
+
+  const limparSelecao = () => {
+    setSelecionadoId(null);
+    aoSelecionarDocumento?.(null);
   };
 
   const urlVisualizacao = ativo ? urlVisualizacaoDocumento(ativo) : null;
   const urlExterna = ativo ? urlExternaDocumento(ativo) : null;
   const urlDownload = ativo ? urlDownloadDocumento(ativo) : null;
   const ehDrive = ativo ? extrairIdGoogleDrive(ativo.url) !== null : false;
+  const ativoAtualizado = formatarAtualizacao(ativo?.atualizadoEm);
 
   const totalTexto = documentos.length === 1 ? "1 anexo" : `${documentos.length} anexos`;
 
@@ -110,10 +136,25 @@ export function Documentos({
       )}
 
       <div className={cx("min-h-0 flex-1 overflow-y-auto p-2.5", telaEstreita && "max-h-72")}>
-        {documentos.length === 0 ? (
+        {consulta.isLoading ? (
+          <div className="grid place-items-center py-10 text-suave">
+            <Spinner />
+          </div>
+        ) : consulta.isError && !consulta.data ? (
+          <div className="rounded-2xl bg-surface-2 p-4 text-center text-sm">
+            <p>{consulta.error.message}</p>
+            <Botao tamanho="sm" className="mt-3" onClick={() => consulta.refetch()}>
+              Tentar de novo
+            </Botao>
+          </div>
+        ) : documentos.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-borda-forte p-5 text-center">
             <p className="text-sm font-medium">Nenhum anexo ainda</p>
-            <p className="mt-1 text-xs text-suave">Adicione PDFs em public/documentos/ e cadastre-os em src/config/documentos.ts.</p>
+            <p className="mt-1 text-xs text-suave">
+              {usuario.admin
+                ? "Clique em Novo anexo para adicionar o primeiro link."
+                : "Quando a coordenação adicionar links ou PDFs, eles aparecerão aqui."}
+            </p>
           </div>
         ) : filtrados.length === 0 ? (
           <p className="p-4 text-center text-sm text-suave">Nenhum anexo encontrado.</p>
@@ -129,6 +170,7 @@ export function Documentos({
                 <ul className="space-y-1">
                   {grupo.itens.map((doc) => {
                     const selecionado = ativo?.id === doc.id;
+                    const dataDoc = formatarAtualizacao(doc.atualizadoEm);
                     return (
                       <li key={doc.id}>
                         <button
@@ -159,9 +201,9 @@ export function Documentos({
                                 {doc.descricao}
                               </span>
                             )}
-                            {doc.atualizadoEm && (
+                            {dataDoc && (
                               <span className="mt-1 block text-[11px] text-suave/80">
-                                Atualizado em {doc.atualizadoEm}
+                                Atualizado em {dataDoc}
                               </span>
                             )}
                           </span>
@@ -189,17 +231,36 @@ export function Documentos({
           <div className="min-w-0">
             <h1 className="truncate text-lg font-semibold tracking-tight">Anexos</h1>
           </div>
-          <span className="shrink-0 rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-suave tabular-nums">
-            {totalTexto}
-          </span>
+          {!consulta.isLoading && (
+            <span className="shrink-0 rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-suave tabular-nums">
+              {totalTexto}
+            </span>
+          )}
         </div>
 
-        {telaEstreita && documentos.length > 0 && (
-          <Botao tamanho="sm" onClick={() => setListaAbertaMobile((a) => !a)}>
-            <IconePdf className="size-3.5" />
-            {listaAbertaMobile ? "Ocultar lista" : "Ver anexos"}
-          </Botao>
-        )}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => consulta.refetch()}
+            disabled={consulta.isFetching}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-borda bg-surface px-3 text-[13px] font-medium text-texto transition hover:bg-surface-2 disabled:cursor-default disabled:opacity-60"
+          >
+            {consulta.isFetching ? <Spinner className="size-3" /> : <IconeAtualizar className="size-3.5" />}
+            <span className="hidden sm:inline">{consulta.isFetching ? "Atualizando…" : "Atualizar"}</span>
+          </button>
+          {usuario.admin && (
+            <Botao variante="primario" tamanho="sm" onClick={() => setEditando("novo")}>
+              <IconeMais className="size-3.5" />
+              Novo anexo
+            </Botao>
+          )}
+          {telaEstreita && documentos.length > 0 && (
+            <Botao tamanho="sm" onClick={() => setListaAbertaMobile((a) => !a)}>
+              <IconePdf className="size-3.5" />
+              {listaAbertaMobile ? "Ocultar lista" : "Ver anexos"}
+            </Botao>
+          )}
+        </div>
       </div>
 
       <section className="flex flex-col overflow-hidden rounded-3xl border border-borda bg-surface shadow-cartao md:h-[calc(100dvh-11rem)] md:min-h-[540px] md:flex-row">
@@ -227,13 +288,25 @@ export function Documentos({
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borda bg-surface px-4 py-3 sm:px-5">
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate text-sm font-semibold sm:text-[15px]">{ativo.titulo}</h2>
-                  {(ativo.descricao || ativo.categoria || ativo.atualizadoEm) && (
+                  {(ativo.descricao || ativo.categoria || ativoAtualizado) && (
                     <p title={ativo.descricao} className="mt-0.5 truncate text-xs text-suave">
-                      {[ativo.descricao, ativo.categoria, ativo.atualizadoEm && `Atualizado em ${ativo.atualizadoEm}`].filter(Boolean).join(" · ")}
+                      {[ativo.descricao, ativo.categoria, ativoAtualizado && `Atualizado em ${ativoAtualizado}`].filter(Boolean).join(" · ")}
                     </p>
                   )}
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {usuario.admin && (
+                    <>
+                      <Botao tamanho="sm" onClick={() => setEditando(ativo)} aria-label="Editar anexo">
+                        <IconeLapis className="size-3.5" />
+                        <span className="hidden sm:inline">Editar</span>
+                      </Botao>
+                      <Botao tamanho="sm" variante="perigo" onClick={() => setApagando(ativo)} aria-label="Apagar anexo">
+                        <IconeLixeira className="size-3.5" />
+                        <span className="hidden sm:inline">Apagar</span>
+                      </Botao>
+                    </>
+                  )}
                   <a
                     href={urlExterna}
                     target="_blank"
@@ -279,10 +352,10 @@ export function Documentos({
                   )}
                 </AnimatePresence>
                 <iframe
-                  key={ativo.id}
+                  key={iframeChave}
                   title={ativo.titulo}
                   src={urlVisualizacao}
-                  onLoad={() => setIframeCarregando(false)}
+                  onLoad={() => setIframeCarregadoChave(iframeChave)}
                   className="h-full min-h-[420px] w-full border-0 bg-white md:min-h-0"
                 />
               </div>
@@ -293,13 +366,22 @@ export function Documentos({
                 <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-surface text-suave shadow-sm ring-1 ring-borda">
                   <IconePdf className="size-6" />
                 </span>
-                {documentos.length === 0 ? (
+                {consulta.isLoading ? (
+                  <p className="mt-4 text-sm text-suave">Carregando anexos…</p>
+                ) : documentos.length === 0 ? (
                   <>
                     <h2 className="mt-4 text-base font-semibold">Nenhum anexo cadastrado</h2>
                     <p className="mt-1.5 text-sm text-suave">
-                      Quando os PDFs forem colocados em <code className="rounded bg-surface px-1.5 py-0.5 text-xs">public/documentos/</code> e registrados em{" "}
-                      <code className="rounded bg-surface px-1.5 py-0.5 text-xs">src/config/documentos.ts</code>, eles aparecerão aqui.
+                      {usuario.admin
+                        ? "Adicione o primeiro link ou PDF para disponibilizá-lo para todos."
+                        : "A coordenação ainda não cadastrou nenhum anexo na planilha."}
                     </p>
+                    {usuario.admin && (
+                      <Botao variante="primario" tamanho="sm" className="mt-4" onClick={() => setEditando("novo")}>
+                        <IconeMais className="size-4" />
+                        Novo anexo
+                      </Botao>
+                    )}
                   </>
                 ) : (
                   <>
@@ -314,7 +396,224 @@ export function Documentos({
           )}
         </div>
       </section>
+
+      {usuario.admin && (
+        <>
+          <DialogoAnexo
+            alvo={editando}
+            aoFechar={() => setEditando(null)}
+            aoSalvar={(salvo) => {
+              setEditando(null);
+              setSelecionadoId(salvo.id);
+              aoSelecionarDocumento?.(salvo.id);
+              if (telaEstreita) setListaAbertaMobile(false);
+            }}
+          />
+          <DialogoApagarAnexo
+            anexo={apagando}
+            aoFechar={() => setApagando(null)}
+            aoApagar={(id) => {
+              setApagando(null);
+              if (selecionadoId === id) limparSelecao();
+            }}
+          />
+        </>
+      )}
     </main>
+  );
+}
+
+function DialogoAnexo({
+  alvo,
+  aoFechar,
+  aoSalvar,
+}: {
+  alvo: Anexo | "novo" | null;
+  aoFechar: () => void;
+  aoSalvar: (salvo: Anexo) => void;
+}) {
+  const existente = alvo && alvo !== "novo" ? alvo : null;
+  return (
+    <Dialogo
+      aberto={alvo !== null}
+      aoFechar={aoFechar}
+      titulo={existente ? "Editar anexo" : "Novo anexo"}
+      subtitulo="Salvo na aba anexos da planilha para todos os usuários"
+      largura="max-w-lg"
+    >
+      {alvo !== null && (
+        <FormularioAnexo
+          key={existente?.id ?? "novo"}
+          existente={existente}
+          aoFechar={aoFechar}
+          aoSalvar={aoSalvar}
+        />
+      )}
+    </Dialogo>
+  );
+}
+
+function FormularioAnexo({
+  existente,
+  aoFechar,
+  aoSalvar,
+}: {
+  existente: Anexo | null;
+  aoFechar: () => void;
+  aoSalvar: (salvo: Anexo) => void;
+}) {
+  const salvar = useSalvarAnexo();
+  const toast = useToast();
+  const [titulo, setTitulo] = useState(existente?.titulo ?? "");
+  const [url, setUrl] = useState(existente?.url ?? "");
+  const [descricao, setDescricao] = useState(existente?.descricao ?? "");
+  const [categoria, setCategoria] = useState(existente?.categoria ?? "");
+  const [erro, setErro] = useState<string | null>(null);
+
+  const enviar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErro(null);
+    let dados;
+    try {
+      dados = validarAnexo({ titulo, url, descricao, categoria });
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Verifique os dados informados.");
+      return;
+    }
+
+    try {
+      const salvo = await salvar.mutateAsync({ ...(existente ? { id: existente.id } : {}), ...dados });
+      toast(existente ? "Anexo atualizado" : "Anexo adicionado");
+      aoSalvar(salvo);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Não foi possível salvar o anexo.", "erro");
+    }
+  };
+
+  const restante = MAX_DESCRICAO_ANEXO - descricao.length;
+
+  return (
+    <form onSubmit={enviar} className="space-y-4 pt-1">
+      <Campo rotulo="Título">
+        <input
+          className={classeInput}
+          maxLength={MAX_TITULO_ANEXO}
+          value={titulo}
+          onChange={(e) => {
+            setTitulo(e.target.value);
+            if (erro) setErro(null);
+          }}
+          placeholder="Ex.: Deliberação UERJ nº12/2023"
+          required
+          autoFocus
+        />
+      </Campo>
+
+      <Campo
+        rotulo="Link do PDF"
+        dica="Aceita URL direta de PDF (https://...), link de compartilhamento do Google Drive ou ./documentos/arquivo.pdf."
+      >
+        <input
+          className={classeInput}
+          maxLength={MAX_URL_ANEXO}
+          value={url}
+          onChange={(e) => {
+            setUrl(e.target.value);
+            if (erro) setErro(null);
+          }}
+          placeholder="https://..."
+          required
+        />
+      </Campo>
+
+      <Campo rotulo="Descrição" opcional dica={`${restante} caracteres`}>
+        <textarea
+          rows={3}
+          maxLength={MAX_DESCRICAO_ANEXO}
+          value={descricao}
+          onChange={(e) => {
+            setDescricao(e.target.value);
+            if (erro) setErro(null);
+          }}
+          placeholder="Breve resumo exibido abaixo do título (hover mostra completo)."
+          className="w-full resize-none rounded-xl border border-borda bg-surface px-3.5 py-2.5 text-sm outline-none transition placeholder:text-suave/70 focus:border-destaque focus:ring-4 focus:ring-destaque/15"
+        />
+      </Campo>
+
+      <Campo rotulo="Categoria" opcional>
+        <input
+          className={classeInput}
+          maxLength={MAX_CATEGORIA_ANEXO}
+          value={categoria}
+          onChange={(e) => {
+            setCategoria(e.target.value);
+            if (erro) setErro(null);
+          }}
+          placeholder="Ex.: Normas, Tutoriais"
+        />
+      </Campo>
+
+      {erro && <p className="rounded-xl bg-perigo-suave px-3 py-2 text-xs text-perigo">{erro}</p>}
+
+      <div className="flex justify-end gap-2 pt-2">
+        <Botao variante="fantasma" onClick={aoFechar} disabled={salvar.isPending}>
+          Cancelar
+        </Botao>
+        <Botao type="submit" variante="primario" carregando={salvar.isPending}>
+          Salvar
+        </Botao>
+      </div>
+    </form>
+  );
+}
+
+function DialogoApagarAnexo({
+  anexo,
+  aoFechar,
+  aoApagar,
+}: {
+  anexo: Anexo | null;
+  aoFechar: () => void;
+  aoApagar: (id: string) => void;
+}) {
+  const apagar = useApagarAnexo();
+  const toast = useToast();
+
+  const confirmar = async () => {
+    if (!anexo) return;
+    try {
+      await apagar.mutateAsync(anexo.id);
+      toast("Anexo apagado");
+      aoApagar(anexo.id);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Não foi possível apagar o anexo.", "erro");
+      aoFechar();
+    }
+  };
+
+  return (
+    <Dialogo
+      aberto={anexo !== null}
+      aoFechar={aoFechar}
+      titulo="Apagar anexo?"
+      largura="max-w-md"
+      rodape={
+        <div className="flex justify-end gap-2">
+          <Botao variante="fantasma" onClick={aoFechar} disabled={apagar.isPending}>
+            Cancelar
+          </Botao>
+          <Botao variante="perigo" className="bg-perigo text-white" carregando={apagar.isPending} onClick={confirmar}>
+            Apagar
+          </Botao>
+        </div>
+      }
+    >
+      {anexo && (
+        <p className="text-sm">
+          Remover <strong>{anexo.titulo}</strong> da lista de anexos? Essa ação remove a linha da planilha para todos os usuários.
+        </p>
+      )}
+    </Dialogo>
   );
 }
 
@@ -344,6 +643,34 @@ function IconeBaixar({ className = "size-4" }: { className?: string }) {
       <path d="M12 4v11" />
       <path d="M7.5 10.5L12 15l4.5-4.5" />
       <path d="M5 19h14" />
+    </svg>
+  );
+}
+
+function IconeLapis({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  );
+}
+
+function IconeLixeira({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M3 6h18" />
+      <path d="M8 6V4h8v2" />
+      <path d="M6 6l1 14h10l1-14" />
+    </svg>
+  );
+}
+
+function IconeAtualizar({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+      <path d="M20 4v7h-7" />
     </svg>
   );
 }
