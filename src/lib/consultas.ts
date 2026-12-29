@@ -51,8 +51,18 @@ export function useSair() {
   return useMutation({
     mutationFn: () => repositorio.sair(),
     onSuccess: () => {
-      cliente.clear();
-      cliente.setQueryData(CHAVES.sessao, null);
+      // Atualiza a query ativa de sessão primeiro (cliente.clear() desanexava o observer montado de useSessao no React Query v5).
+      cliente.setQueryData<Usuario | null>(CHAVES.sessao, null);
+      void cliente.cancelQueries({ predicate: (q) => q.queryKey[0] !== CHAVES.sessao[0] });
+      cliente.removeQueries({ predicate: (q) => q.queryKey[0] !== CHAVES.sessao[0] });
+
+      const p = new URLSearchParams(window.location.search);
+      p.delete("data");
+      p.delete("turno");
+      p.delete("secao");
+      p.delete("doc");
+      const qs = p.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
     },
   });
 }

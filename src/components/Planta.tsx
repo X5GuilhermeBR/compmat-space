@@ -47,9 +47,9 @@ function contornoDaSala(): string {
 }
 
 const CORES = {
-  livre: { fundo: "var(--surface)", borda: "var(--border-strong)", texto: "var(--muted)" },
-  mestrado: { fundo: "var(--mestrado-soft)", borda: "var(--mestrado)", texto: "var(--mestrado)" },
-  doutorado: { fundo: "var(--doutorado-soft)", borda: "var(--doutorado)", texto: "var(--doutorado)" },
+  livre: { fundo: "var(--livre-soft)", borda: "var(--livre-borda)", texto: "var(--livre)" },
+  ocupado: { fundo: "var(--ocupado-soft)", borda: "var(--ocupado-borda)", texto: "var(--ocupado)" },
+  fechado: { fundo: "var(--surface)", borda: "var(--border-strong)", texto: "var(--muted)" },
 };
 
 export function Planta({
@@ -76,6 +76,18 @@ export function Planta({
   const mostrarDica = (baia: number, e: React.MouseEvent) => {
     const r = container.current?.getBoundingClientRect();
     if (r) setDica({ baia, x: e.clientX - r.left, y: e.clientY - r.top });
+  };
+
+  const mostrarDicaFoco = (layout: BaiaLayout) => {
+    const r = container.current?.getBoundingClientRect();
+    if (!r || r.width === 0) return;
+    const escalaX = r.width / PLANTA.largura;
+    const escalaY = r.height / PLANTA.altura;
+    setDica({
+      baia: layout.numero,
+      x: (layout.x + layout.largura / 2) * escalaX,
+      y: layout.y * escalaY,
+    });
   };
 
   const estadoDica = dica ? estados.get(dica.baia) : undefined;
@@ -181,9 +193,11 @@ export function Planta({
             indice={i}
             estado={estados.get(b.numero)}
             turno={turno}
+            semExpediente={!!semExpediente}
             chaveAnimacao={chaveAnimacao}
             aoEscolher={() => aoEscolher(b.numero)}
             aoPassar={(e) => mostrarDica(b.numero, e)}
+            aoFocar={() => mostrarDicaFoco(b)}
             aoSair={() => setDica(null)}
           />
         ))}
@@ -240,25 +254,29 @@ function Baia({
   indice,
   estado,
   turno,
+  semExpediente,
   chaveAnimacao,
   aoEscolher,
   aoPassar,
+  aoFocar,
   aoSair,
 }: {
   layout: BaiaLayout;
   indice: number;
   estado?: EstadoBaia;
   turno: Turno;
+  semExpediente: boolean;
   chaveAnimacao: string;
   aoEscolher: () => void;
   aoPassar: (e: React.MouseEvent) => void;
+  aoFocar: () => void;
   aoSair: () => void;
 }) {
   const { x, y, largura, altura, numero } = layout;
   const ocupante = estado?.ocupante;
   const [fotoFalhou, setFotoFalhou] = useState(false);
   useEffect(() => setFotoFalhou(false), [ocupante?.fotoDiscente]);
-  const cor = CORES[ocupante ? ocupante.nivel : "livre"];
+  const cor = CORES[semExpediente ? "fechado" : ocupante ? "ocupado" : "livre"];
   const rotulo = ocupante
     ? `Mesa ${numero}, ocupada por ${ocupante.nomeDiscente}, ${NIVEL_ROTULO[ocupante.nivel]}`
     : `Mesa ${numero}, livre de ${TURNO_INFO[turno].rotulo.toLowerCase()}`;
@@ -282,6 +300,8 @@ function Baia({
       }}
       onMouseMove={aoPassar}
       onMouseLeave={aoSair}
+      onFocus={aoFocar}
+      onBlur={aoSair}
     >
       {estado?.minha && (
         <motion.rect
@@ -323,7 +343,7 @@ function Baia({
         animate={{ fill: cor.fundo, stroke: cor.borda }}
         transition={{ duration: 0.45, delay: indice * 0.018, ease: [0.22, 1, 0.36, 1] }}
       />
-      <text x={x + 12} y={y + 22} className="text-[14px] font-semibold" fill={ocupante ? cor.texto : "var(--text)"}>
+      <text x={x + 12} y={y + 22} className="text-[14px] font-semibold" fill={cor.texto}>
         {numero}
       </text>
       <AnimatePresence mode="wait" initial={false}>
@@ -371,16 +391,18 @@ function Baia({
         {TURNOS.map((t, i) => {
           const ocupado = estado?.turnosDoDia[t];
           const atual = t === turno;
+          const corPonto = semExpediente ? "var(--border-strong)" : ocupado ? "var(--ocupado)" : "var(--livre)";
           return (
             <circle
               key={t}
               cx={x + largura - 38 + i * 12}
               cy={y + 17}
               r={atual ? 3.6 : 2.8}
-              fill={ocupado ? (atual ? cor.borda : "var(--muted)") : "transparent"}
-              stroke={atual ? (ocupado ? cor.borda : "var(--muted)") : "var(--border-strong)"}
-              strokeWidth="1.2"
-              opacity={ocupado || atual ? 1 : 0.8}
+              fill={semExpediente ? "transparent" : corPonto}
+              fillOpacity={ocupado ? (atual ? 0.9 : 0.55) : atual ? 0.35 : 0.18}
+              stroke={corPonto}
+              strokeWidth={atual ? "1.5" : "1.1"}
+              opacity={semExpediente ? 0.7 : 0.95}
             />
           );
         })}

@@ -43,7 +43,7 @@ export function CalendarioSemestre({
 }) {
   const meses = mesesDoSemestre(inicio.slice(0, 8) + "01", fim);
   return (
-    <div className="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-3">
+    <div className={cx("grid gap-x-5 gap-y-4 sm:grid-cols-3", aoClicar ? "grid-cols-1 min-[400px]:grid-cols-2" : "grid-cols-2")}>
       {meses.map(([chave, dias]) => {
         const deslocamento = diaSemana(dias[0]) - 1;
         return (
@@ -69,6 +69,7 @@ export function CalendarioSemestre({
                     aria-label={`${paraUTC(d).getUTCDate()}/${d.slice(5, 7)}`}
                     className={cx(
                       "grid aspect-square place-items-center rounded-md text-[11px] font-medium tabular-nums transition-colors",
+                      aoClicar && "min-h-8 sm:min-h-7",
                       ESTILO[e],
                       clicavel ? "cursor-pointer" : "cursor-default",
                     )}

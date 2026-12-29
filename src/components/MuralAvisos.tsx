@@ -48,6 +48,8 @@ export function MuralAvisos({ usuario, aoGerenciar }: { usuario: Usuario; aoGere
       aria-label="Mural de avisos"
       onMouseEnter={() => setPausado(true)}
       onMouseLeave={() => setPausado(false)}
+      onFocus={() => setPausado(true)}
+      onBlur={() => setPausado(false)}
       className="relative overflow-hidden rounded-3xl border border-destaque/25 bg-destaque-suave/50 p-4 sm:p-5"
     >
       <div className="flex items-start gap-3">
