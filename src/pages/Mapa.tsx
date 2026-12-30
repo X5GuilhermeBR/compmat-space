@@ -19,7 +19,7 @@ import { ModalReserva, type InicioReserva } from "../components/ModalReserva";
 import { GerenciarMural, MuralAvisos } from "../components/MuralAvisos";
 import { AvisoSituacao, NavegacaoTempo } from "../components/NavegacaoTempo";
 import { PainelBaia } from "../components/PainelBaia";
-import { IconeItem, IconePix, PainelSala, situacaoEstoque } from "../components/PainelSala";
+import { IconeItem, IconePix, situacaoEstoque } from "../components/PainelSala";
 import { Planta, type EstadoBaia } from "../components/Planta";
 import { Botao, BotaoAgenda, cx, Dialogo, IconeMais, Segmentado, Spinner, useTelaEstreita } from "../components/ui";
 
@@ -236,7 +236,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
   };
 
   return (
-    <div className={cx("min-h-dvh", secao === "mapa" ? "pb-24 md:pb-16" : "pb-20 md:pb-6")}>
+    <div className={cx("min-h-dvh", secao === "mapa" ? "pb-20 md:pb-8" : "pb-20 md:pb-6")}>
       <Cabecalho
         usuario={usuario}
         secao={secao}
@@ -280,7 +280,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="mx-auto max-w-7xl space-y-4 px-4 pt-4 sm:px-6"
+            className="mx-auto max-w-[86rem] space-y-3 px-4 pt-3 sm:px-6"
           >
           {usuario.admin && pendentesAdmin > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-doutorado/35 bg-doutorado-suave/60 px-4 py-2.5 text-sm">
@@ -340,8 +340,17 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
 
           <AvisoSituacao texto={seguindoAgora ? textoSituacao(momento) : null} />
 
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_310px]">
+          <div className="grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
             <section className="relative overflow-hidden rounded-3xl border border-borda bg-surface p-3 shadow-cartao sm:p-5">
+              <StatusOcupacaoMapa
+                ocupadas={ocupadas}
+                livres={TOTAL_BAIAS - ocupadas}
+                qtdMestrado={qtdMestrado}
+                qtdDoutorado={qtdDoutorado}
+                semExpediente={semExpediente}
+                carregando={ocupacao.isLoading}
+              />
+
               {ocupacao.isLoading ? (
                 telaEstreita ? <EsqueletoCarrossel /> : <EsqueletoPlanta />
               ) : ocupacao.isError && !ocupacao.data ? (
@@ -410,9 +419,9 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
               </div>
             </section>
 
-            <aside className="grid gap-4 md:grid-cols-2 lg:grid-cols-1 lg:content-start">
+            <aside className="grid content-start items-start gap-3.5 md:grid-cols-[260px_minmax(0,1fr)] lg:flex lg:flex-col lg:items-stretch">
               {minhaReserva ? (
-                <motion.section layout className="flex flex-col justify-between rounded-3xl border border-destaque/30 bg-destaque-suave/50 p-5">
+                <motion.section layout className="flex shrink-0 flex-col justify-between rounded-3xl border border-destaque/30 bg-destaque-suave/50 p-4 sm:p-5">
                   <div>
                     <div className="text-xs font-medium uppercase tracking-wide text-destaque">Sua mesa</div>
                     <div className="mt-1 flex items-center gap-3">
@@ -433,7 +442,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
                   </div>
                 </motion.section>
               ) : (
-                <section className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-borda-forte p-5 text-center">
+                <section className="flex shrink-0 flex-col items-center justify-center rounded-3xl border border-dashed border-borda-forte bg-surface/60 p-4 text-center sm:p-5">
                   <p className="text-sm font-medium">Você ainda não tem mesa</p>
                   <p className="mt-1 text-xs text-suave">Toque numa mesa livre ou use o botão abaixo.</p>
                   <Botao variante="primario" tamanho="sm" className="mt-3" onClick={() => abrirReserva({ turno: atual.turno })}>
@@ -442,47 +451,6 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
                   </Botao>
                 </section>
               )}
-
-              <PainelSala
-                usuario={usuario}
-                ocupacao={
-                  <div className="mt-3">
-                    <div className="flex items-baseline gap-1.5">
-                      <motion.span key={ocupadas} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="text-4xl font-semibold tabular-nums tracking-tight">
-                        {ocupadas}
-                      </motion.span>
-                      <span className="text-sm text-suave">de {TOTAL_BAIAS} mesas ocupadas</span>
-                    </div>
-                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-livre-suave">
-                      <motion.div className="h-full rounded-full bg-ocupado-borda" animate={{ width: `${(ocupadas / TOTAL_BAIAS) * 100}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} />
-                    </div>
-                    <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                      <div className="rounded-2xl border border-livre-borda/50 bg-livre-suave/80 p-2.5">
-                        <div className="text-lg font-semibold tabular-nums text-livre">{TOTAL_BAIAS - ocupadas}</div>
-                        <div className="text-[11px] font-medium text-livre">Livres</div>
-                      </div>
-                      <div className="rounded-2xl border border-ocupado-borda/50 bg-ocupado-suave/80 p-2.5">
-                        <div className="text-lg font-semibold tabular-nums text-ocupado">{ocupadas}</div>
-                        <div className="text-[11px] font-medium text-ocupado">Ocupadas</div>
-                      </div>
-                      <div className="rounded-2xl bg-surface-2/80 p-2.5">
-                        <div className="text-sm font-semibold tabular-nums leading-6 text-texto">
-                          {qtdMestrado}M · {qtdDoutorado}D
-                        </div>
-                        <div className="text-[11px] text-suave">Níveis</div>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setAbaSala("pix")}
-                      className="mt-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-mestrado/30 bg-mestrado-suave/50 px-3 py-2.5 text-xs font-semibold text-mestrado transition hover:bg-mestrado-suave"
-                    >
-                      <IconePix className="size-4" />
-                      Apoiar água e café com Pix
-                    </button>
-                  </div>
-                }
-              />
 
               <BuscaPessoas
                 busca={busca}
@@ -647,6 +615,81 @@ function FaixaDestaquesSala({
       >
         <span>Regulamento (PDF)</span>
       </button>
+    </div>
+  );
+}
+
+function StatusOcupacaoMapa({
+  ocupadas,
+  livres,
+  qtdMestrado,
+  qtdDoutorado,
+  semExpediente,
+  carregando,
+}: {
+  ocupadas: number;
+  livres: number;
+  qtdMestrado: number;
+  qtdDoutorado: number;
+  semExpediente?: string;
+  carregando: boolean;
+}) {
+  if (carregando) {
+    return (
+      <div className="mb-3 flex items-center justify-between gap-3 border-b border-borda px-1 pb-3">
+        <div className="h-6 w-48 animate-pulse rounded-full bg-surface-2" />
+        <div className="h-2 w-24 animate-pulse rounded-full bg-surface-2" />
+      </div>
+    );
+  }
+
+  const percentual = Math.round((ocupadas / TOTAL_BAIAS) * 100);
+
+  return (
+    <div
+      role="status"
+      aria-label="Status de ocupação da sala"
+      className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-borda px-1 pb-3 text-xs"
+    >
+      {semExpediente ? (
+        <span className="inline-flex items-center gap-2 font-medium text-suave">
+          <span className="size-2 rounded-full bg-borda-forte" aria-hidden />
+          Sem expediente · {semExpediente}
+        </span>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-0.5 text-sm font-semibold tabular-nums text-texto">
+            {ocupadas} <span className="font-normal text-suave">de {TOTAL_BAIAS} mesas ocupadas</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-livre-borda/60 bg-livre-suave px-2.5 py-0.5 font-semibold tabular-nums text-livre">
+            <span className="size-1.5 rounded-full bg-livre" aria-hidden />
+            {livres} {livres === 1 ? "livre" : "livres"}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-ocupado-borda/60 bg-ocupado-suave px-2.5 py-0.5 font-semibold tabular-nums text-ocupado">
+            <span className="size-1.5 rounded-full bg-ocupado" aria-hidden />
+            {ocupadas} {ocupadas === 1 ? "ocupada" : "ocupadas"}
+          </span>
+          {ocupadas > 0 && (
+            <span className="hidden rounded-full bg-surface-2 px-2.5 py-0.5 font-medium tabular-nums text-suave sm:inline-flex">
+              {qtdMestrado} Mestrado · {qtdDoutorado} Doutorado
+            </span>
+          )}
+        </div>
+      )}
+
+      {!semExpediente && (
+        <div className="ml-auto flex items-center gap-2.5">
+          <div className="h-2 w-24 overflow-hidden rounded-full bg-livre-suave sm:w-32" aria-hidden>
+            <motion.div
+              className="h-full rounded-full bg-ocupado-borda"
+              initial={false}
+              animate={{ width: `${(ocupadas / TOTAL_BAIAS) * 100}%` }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            />
+          </div>
+          <span className="font-semibold tabular-nums text-suave">{percentual}%</span>
+        </div>
+      )}
     </div>
   );
 }

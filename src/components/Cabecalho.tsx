@@ -38,7 +38,7 @@ export function Cabecalho({
 
   return (
     <header className="sticky top-0 z-30 border-b border-borda bg-bg/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-[86rem] items-center gap-3 px-4 sm:px-6">
         <button
           type="button"
           onClick={() => aoMudarSecao("mapa")}
