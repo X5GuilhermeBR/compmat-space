@@ -1,14 +1,14 @@
-import { AnimatePresence, motion } from "framer-motion";
-import { useMemo, useState } from "react";
-import { LOCAL_SALA, NOME_SALA, SEMESTRE } from "../config/app";
+import { AnimatePresence, motion } from "framer-motion"
+import { useMemo, useState } from "react"
+import { LOCAL_SALA, NOME_SALA, SEMESTRE } from "../config/app"
 import {
   MAX_DESCRICAO_EVENTO,
   MAX_DISCIPLINA_EVENTO,
   MAX_HORARIO_EVENTO,
   MAX_TITULO_EVENTO,
   validarEventoAcademico,
-} from "../domain/calendarioAcademico";
-import { diaSemana, formatarDataCurta, formatarMes, paraUTC, somarDias } from "../domain/datas";
+} from "../domain/calendarioAcademico"
+import { diaSemana, formatarDataCurta, formatarMes, paraUTC, somarDias } from "../domain/datas"
 import {
   DIA_SEMANA_CURTO,
   TIPOS_EVENTO_ACADEMICO,
@@ -18,23 +18,23 @@ import {
   type EventoAcademico,
   type TipoEventoAcademico,
   type Usuario,
-} from "../domain/tipos";
-import { useAgora, useApagarEventoAcademico, useEventosAcademicos, useSalvarEventoAcademico } from "../lib/consultas";
-import { CalendarioSemestre } from "../components/CalendarioSemestre";
-import { Botao, BotaoAgenda, Campo, classeInput, cx, Dialogo, IconeBusca, IconeMais, IconeSeta, IconeX, Spinner, useToast } from "../components/ui";
+} from "../domain/tipos"
+import { useAgora, useApagarEventoAcademico, useEventosAcademicos, useSalvarEventoAcademico } from "../lib/consultas"
+import { CalendarioSemestre } from "../components/CalendarioSemestre"
+import { Botao, BotaoAgenda, Campo, classeInput, cx, Dialogo, IconeBusca, IconeMais, IconeSeta, IconeX, Spinner, useToast } from "../components/ui"
 
-type FiltroTipo = "todos" | TipoEventoAcademico | "feriado";
+type FiltroTipo = "todos" | TipoEventoAcademico | "feriado"
 
 interface ItemLinhaDoTempo {
-  id: string;
-  titulo: string;
-  tipo: TipoEventoAcademico | "feriado";
-  data: DataISO;
-  dataFim?: DataISO;
-  disciplina?: string;
-  descricao?: string;
-  horario?: string;
-  original?: EventoAcademico;
+  id: string
+  titulo: string
+  tipo: TipoEventoAcademico | "feriado"
+  data: DataISO
+  dataFim?: DataISO
+  disciplina?: string
+  descricao?: string
+  horario?: string
+  original?: EventoAcademico
 }
 
 const ESTILO_TIPO: Record<TipoEventoAcademico | "feriado", { badge: string; borda: string; ponto: string }> = {
@@ -68,27 +68,27 @@ const ESTILO_TIPO: Record<TipoEventoAcademico | "feriado", { badge: string; bord
     borda: "border-l-4 border-l-borda-forte",
     ponto: "bg-suave",
   },
-};
+}
 
 function diferencaEmDias(de: DataISO, ate: DataISO): number {
-  return Math.round((paraUTC(ate).getTime() - paraUTC(de).getTime()) / 86_400_000);
+  return Math.round((paraUTC(ate).getTime() - paraUTC(de).getTime()) / 86_400_000)
 }
 
 function textoContagemRegressiva(hoje: DataISO, inicio: DataISO, fim?: DataISO): string | null {
-  const ultimo = fim ?? inicio;
-  if (hoje > ultimo) return "Concluído";
-  if (hoje >= inicio && hoje <= ultimo) return "Em andamento";
-  const dias = diferencaEmDias(hoje, inicio);
-  if (dias === 0) return "Hoje";
-  if (dias === 1) return "Amanhã";
-  if (dias <= 45) return `Em ${dias} dias`;
-  return null;
+  const ultimo = fim ?? inicio
+  if (hoje > ultimo) return "Concluído"
+  if (hoje >= inicio && hoje <= ultimo) return "Em andamento"
+  const dias = diferencaEmDias(hoje, inicio)
+  if (dias === 0) return "Hoje"
+  if (dias === 1) return "Amanhã"
+  if (dias <= 45) return `Em ${dias} dias`
+  return null
 }
 
 function linkAgendaEvento(item: ItemLinhaDoTempo): string {
-  const inicioCompacto = item.data.replace(/-/g, "");
-  const fimExclusivo = somarDias(item.dataFim ?? item.data, 1).replace(/-/g, "");
-  const rotuloTipo = item.tipo === "feriado" ? "Feriado" : TIPO_EVENTO_ROTULO[item.tipo];
+  const inicioCompacto = item.data.replace(/-/g, "")
+  const fimExclusivo = somarDias(item.dataFim ?? item.data, 1).replace(/-/g, "")
+  const rotuloTipo = item.tipo === "feriado" ? "Feriado" : TIPO_EVENTO_ROTULO[item.tipo]
   const detalhes = [
     `Categoria: ${rotuloTipo}`,
     item.disciplina ? `Disciplina / Área: ${item.disciplina}` : "",
@@ -96,7 +96,7 @@ function linkAgendaEvento(item: ItemLinhaDoTempo): string {
     item.descricao ? `\n${item.descricao}` : "",
   ]
     .filter(Boolean)
-    .join("\n");
+    .join("\n")
 
   const p = new URLSearchParams({
     action: "TEMPLATE",
@@ -104,8 +104,8 @@ function linkAgendaEvento(item: ItemLinhaDoTempo): string {
     dates: `${inicioCompacto}/${fimExclusivo}`,
     details: detalhes,
     location: LOCAL_SALA,
-  });
-  return `https://calendar.google.com/calendar/render?${p.toString()}`;
+  })
+  return `https://calendar.google.com/calendar/render?${p.toString()}`
 }
 
 export function CalendarioAcademico({
@@ -113,27 +113,27 @@ export function CalendarioAcademico({
   aoVoltar,
   aoIrParaDataNoMapa,
 }: {
-  usuario: Usuario;
-  aoVoltar: () => void;
-  aoIrParaDataNoMapa: (data: DataISO) => void;
+  usuario: Usuario
+  aoVoltar: () => void
+  aoIrParaDataNoMapa: (data: DataISO) => void
 }) {
-  const consulta = useEventosAcademicos();
-  const momento = useAgora();
-  const hoje = momento.hoje;
+  const consulta = useEventosAcademicos()
+  const momento = useAgora()
+  const hoje = momento.hoje
 
-  const [filtro, setFiltro] = useState<FiltroTipo>("todos");
-  const [busca, setBusca] = useState("");
-  const [dataFiltrada, setDataFiltrada] = useState<DataISO | null>(null);
-  const [editando, setEditando] = useState<EventoAcademico | "novo" | null>(null);
-  const [apagando, setApagando] = useState<EventoAcademico | null>(null);
+  const [filtro, setFiltro] = useState<FiltroTipo>("todos")
+  const [busca, setBusca] = useState("")
+  const [dataFiltrada, setDataFiltrada] = useState<DataISO | null>(null)
+  const [editando, setEditando] = useState<EventoAcademico | "novo" | null>(null)
+  const [apagando, setApagando] = useState<EventoAcademico | null>(null)
 
-  const eventos = useMemo(() => consulta.data ?? [], [consulta.data]);
+  const eventos = useMemo(() => consulta.data ?? [], [consulta.data])
 
   const todosItens = useMemo((): ItemLinhaDoTempo[] => {
     const pedagogicos: ItemLinhaDoTempo[] = eventos.map((e) => ({
       ...e,
       original: e,
-    }));
+    }))
     const feriados: ItemLinhaDoTempo[] = SEMESTRE.feriados.map((f) => ({
       id: `feriado_${f.data}`,
       titulo: f.descricao,
@@ -141,44 +141,44 @@ export function CalendarioAcademico({
       data: f.data,
       disciplina: "Calendário UERJ",
       descricao: "Dia sem expediente acadêmico na sala.",
-    }));
-    return [...pedagogicos, ...feriados].sort((a, b) => a.data.localeCompare(b.data));
-  }, [eventos]);
+    }))
+    return [...pedagogicos, ...feriados].sort((a, b) => a.data.localeCompare(b.data))
+  }, [eventos])
 
   const datasComEvento = useMemo(() => {
-    const conj = new Set<DataISO>();
+    const conj = new Set<DataISO>()
     for (const ev of eventos) {
-      const fim = ev.dataFim && ev.dataFim >= ev.data ? ev.dataFim : ev.data;
-      for (let d = ev.data; d <= fim; d = somarDias(d, 1)) conj.add(d);
+      const fim = ev.dataFim && ev.dataFim >= ev.data ? ev.dataFim : ev.data
+      for (let d = ev.data; d <= fim; d = somarDias(d, 1)) conj.add(d)
     }
-    return conj;
-  }, [eventos]);
+    return conj
+  }, [eventos])
 
   const filtrados = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
+    const termo = busca.trim().toLowerCase()
     return todosItens.filter((item) => {
-      if (filtro !== "todos" && item.tipo !== filtro) return false;
+      if (filtro !== "todos" && item.tipo !== filtro) return false
       if (dataFiltrada) {
-        const fim = item.dataFim ?? item.data;
-        if (dataFiltrada < item.data || dataFiltrada > fim) return false;
+        const fim = item.dataFim ?? item.data
+        if (dataFiltrada < item.data || dataFiltrada > fim) return false
       }
-      if (!termo) return true;
+      if (!termo) return true
       return (
         item.titulo.toLowerCase().includes(termo) ||
         (item.disciplina?.toLowerCase().includes(termo) ?? false) ||
         (item.descricao?.toLowerCase().includes(termo) ?? false)
-      );
-    });
-  }, [todosItens, filtro, dataFiltrada, busca]);
+      )
+    })
+  }, [todosItens, filtro, dataFiltrada, busca])
 
   const porMes = useMemo(() => {
-    const mapa = new Map<string, ItemLinhaDoTempo[]>();
+    const mapa = new Map<string, ItemLinhaDoTempo[]>()
     for (const item of filtrados) {
-      const chave = `${item.data.slice(0, 7)}-01`;
-      mapa.set(chave, [...(mapa.get(chave) ?? []), item]);
+      const chave = `${item.data.slice(0, 7)}-01`
+      mapa.set(chave, [...(mapa.get(chave) ?? []), item])
     }
-    return [...mapa.entries()];
-  }, [filtrados]);
+    return [...mapa.entries()]
+  }, [filtrados])
 
   const contagens = useMemo(
     () => ({
@@ -188,22 +188,17 @@ export function CalendarioAcademico({
       prazosEventos: eventos.filter((e) => e.tipo === "prazo" || e.tipo === "evento").length,
     }),
     [eventos],
-  );
+  )
 
   const proximoMarco = useMemo(
     () => eventos.find((e) => (e.dataFim ?? e.data) >= hoje) ?? eventos[0] ?? null,
     [eventos, hoje],
-  );
+  )
 
   return (
     <main className="mx-auto max-w-7xl space-y-3 px-3 pb-8 pt-3 sm:space-y-4 sm:px-6 sm:pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <Botao tamanho="sm" onClick={aoVoltar}>
-            <IconeSeta direcao="esquerda" className="size-3.5" />
-            <span className="sm:hidden">Mapa</span>
-            <span className="hidden sm:inline">Voltar ao mapa</span>
-          </Botao>
           <div className="min-w-0">
             <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">Calendário Acadêmico · {SEMESTRE.rotulo}</h1>
             <p className="hidden text-xs text-suave sm:block">
@@ -314,7 +309,7 @@ export function CalendarioAcademico({
               placeholder="Disciplina, prova ou entrega…"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
-              className={cx(classeInput, "h-9 pl-9 pr-8 text-[13px]")}
+              className={cx(classeInput, "h-9 pl-9! pr-8! text-[13px]")}
             />
             {busca && (
               <button
@@ -359,9 +354,9 @@ export function CalendarioAcademico({
                 tamanho="sm"
                 className="mt-3"
                 onClick={() => {
-                  setFiltro("todos");
-                  setBusca("");
-                  setDataFiltrada(null);
+                  setFiltro("todos")
+                  setBusca("")
+                  setDataFiltrada(null)
                 }}
               >
                 Limpar filtros
@@ -375,9 +370,9 @@ export function CalendarioAcademico({
                 </h2>
                 <div className="space-y-2.5">
                   {itens.map((item) => {
-                    const estilo = ESTILO_TIPO[item.tipo];
-                    const rotuloTipo = item.tipo === "feriado" ? "Feriado / Recesso" : TIPO_EVENTO_ROTULO[item.tipo];
-                    const contagem = textoContagemRegressiva(hoje, item.data, item.dataFim);
+                    const estilo = ESTILO_TIPO[item.tipo]
+                    const rotuloTipo = item.tipo === "feriado" ? "Feriado / Recesso" : TIPO_EVENTO_ROTULO[item.tipo]
+                    const contagem = textoContagemRegressiva(hoje, item.data, item.dataFim)
 
                     return (
                       <article
@@ -387,8 +382,8 @@ export function CalendarioAcademico({
                           estilo.borda,
                         )}
                       >
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                          <div className="flex items-start gap-3.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex min-w-0 flex-1 items-start gap-3.5">
                             <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-surface-2 px-2 py-2 text-center">
                               <span className="text-[10px] font-semibold uppercase text-suave">
                                 {DIA_SEMANA_CURTO[diaSemana(item.data)]}
@@ -427,40 +422,46 @@ export function CalendarioAcademico({
                               {item.descricao && (
                                 <p className="mt-1 text-xs leading-relaxed text-suave">{item.descricao}</p>
                               )}
+
+                              {item.tipo !== "feriado" && (
+                                <div className="mt-3">
+                                  <BotaoAgenda
+                                    rotulo="Adicionar ao Google Agenda"
+                                    href={linkAgendaEvento(item)}
+                                    className="h-8 px-2.5 text-xs"
+                                  />
+                                </div>
+                              )}
                             </div>
                           </div>
 
-                          <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">
-                            {item.tipo !== "feriado" && (
-                              <>
-                                <Botao
-                                  tamanho="sm"
-                                  onClick={() => aoIrParaDataNoMapa(item.data)}
-                                  title="Ver ocupação das mesas da sala neste dia"
-                                >
-                                  Ver mesas
-                                </Botao>
-                                <BotaoAgenda
-                                  rotulo="Agenda"
-                                  href={linkAgendaEvento(item)}
-                                  className="h-8 px-2.5 text-xs"
-                                />
-                              </>
-                            )}
-                            {usuario.admin && item.original && (
-                              <>
-                                <Botao tamanho="sm" onClick={() => setEditando(item.original!)}>
-                                  Editar
-                                </Botao>
-                                <Botao tamanho="sm" variante="perigo" onClick={() => setApagando(item.original!)}>
-                                  Apagar
-                                </Botao>
-                              </>
-                            )}
-                          </div>
+                          {usuario.admin && item.original && (
+                            <div className="flex shrink-0 items-center gap-1">
+                              <Botao
+                                tamanho="sm"
+                                variante="fantasma"
+                                aria-label={`Editar ${item.titulo}`}
+                                title="Editar"
+                                onClick={() => setEditando(item.original!)}
+                                className="size-8 px-0"
+                              >
+                                <IconeLapis className="size-3.5" />
+                              </Botao>
+                              <Botao
+                                tamanho="sm"
+                                variante="perigo"
+                                aria-label={`Apagar ${item.titulo}`}
+                                title="Apagar"
+                                onClick={() => setApagando(item.original!)}
+                                className="size-8 px-0"
+                              >
+                                <IconeLixeira className="size-3.5" />
+                              </Botao>
+                            </div>
+                          )}
                         </div>
                       </article>
-                    );
+                    )
                   })}
                 </div>
               </section>
@@ -483,6 +484,8 @@ export function CalendarioAcademico({
               )}
             </div>
             <CalendarioSemestre
+              umMesPorVez
+              mesInicial={dataFiltrada ?? (hoje >= SEMESTRE.inicio && hoje <= SEMESTRE.fim ? hoje : SEMESTRE.inicio)}
               estado={(d) =>
                 d === dataFiltrada ? "selecionado" : datasComEvento.has(d) ? "marcado" : "disponivel"
               }
@@ -526,7 +529,7 @@ export function CalendarioAcademico({
         </>
       )}
     </main>
-  );
+  )
 }
 
 function CartaoResumoPedagogico({
@@ -536,11 +539,11 @@ function CartaoResumoPedagogico({
   classeCor,
   aoClicar,
 }: {
-  titulo: string;
-  valor: number;
-  ativo: boolean;
-  classeCor: string;
-  aoClicar: () => void;
+  titulo: string
+  valor: number
+  ativo: boolean
+  classeCor: string
+  aoClicar: () => void
 }) {
   return (
     <button
@@ -556,17 +559,17 @@ function CartaoResumoPedagogico({
       <span className="text-xl font-bold tabular-nums leading-none sm:text-2xl">{valor}</span>
       <span className="mt-1.5 text-[11px] font-semibold leading-tight sm:mt-2 sm:text-xs">{titulo}</span>
     </button>
-  );
+  )
 }
 
 function DialogoFormularioEvento({
   alvo,
   aoFechar,
 }: {
-  alvo: EventoAcademico | "novo" | null;
-  aoFechar: () => void;
+  alvo: EventoAcademico | "novo" | null
+  aoFechar: () => void
 }) {
-  const existente = alvo && alvo !== "novo" ? alvo : null;
+  const existente = alvo && alvo !== "novo" ? alvo : null
   return (
     <Dialogo
       aberto={alvo !== null}
@@ -579,31 +582,31 @@ function DialogoFormularioEvento({
         <FormularioEvento key={existente?.id ?? "novo"} existente={existente} aoFechar={aoFechar} />
       )}
     </Dialogo>
-  );
+  )
 }
 
 function FormularioEvento({
   existente,
   aoFechar,
 }: {
-  existente: EventoAcademico | null;
-  aoFechar: () => void;
+  existente: EventoAcademico | null
+  aoFechar: () => void
 }) {
-  const salvar = useSalvarEventoAcademico();
-  const toast = useToast();
+  const salvar = useSalvarEventoAcademico()
+  const toast = useToast()
 
-  const [titulo, setTitulo] = useState(existente?.titulo ?? "");
-  const [tipo, setTipo] = useState<TipoEventoAcademico>(existente?.tipo ?? "prova");
-  const [data, setData] = useState<DataISO>(existente?.data ?? SEMESTRE.inicio);
-  const [dataFim, setDataFim] = useState<DataISO>(existente?.dataFim ?? "");
-  const [disciplina, setDisciplina] = useState(existente?.disciplina ?? "");
-  const [horario, setHorario] = useState(existente?.horario ?? "");
-  const [descricao, setDescricao] = useState(existente?.descricao ?? "");
-  const [erro, setErro] = useState<string | null>(null);
+  const [titulo, setTitulo] = useState(existente?.titulo ?? "")
+  const [tipo, setTipo] = useState<TipoEventoAcademico>(existente?.tipo ?? "prova")
+  const [data, setData] = useState<DataISO>(existente?.data ?? SEMESTRE.inicio)
+  const [dataFim, setDataFim] = useState<DataISO>(existente?.dataFim ?? "")
+  const [disciplina, setDisciplina] = useState(existente?.disciplina ?? "")
+  const [horario, setHorario] = useState(existente?.horario ?? "")
+  const [descricao, setDescricao] = useState(existente?.descricao ?? "")
+  const [erro, setErro] = useState<string | null>(null)
 
   const enviar = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErro(null);
+    e.preventDefault()
+    setErro(null)
     const rascunho: DadosEventoAcademico = {
       ...(existente ? { id: existente.id } : {}),
       titulo,
@@ -613,16 +616,16 @@ function FormularioEvento({
       ...(disciplina ? { disciplina } : {}),
       ...(horario ? { horario } : {}),
       ...(descricao ? { descricao } : {}),
-    };
-    try {
-      validarEventoAcademico(rascunho);
-      await salvar.mutateAsync(rascunho);
-      toast(existente ? "Atividade atualizada" : "Atividade adicionada ao calendário");
-      aoFechar();
-    } catch (err) {
-      setErro(err instanceof Error ? err.message : "Não foi possível salvar.");
     }
-  };
+    try {
+      validarEventoAcademico(rascunho)
+      await salvar.mutateAsync(rascunho)
+      toast(existente ? "Atividade atualizada" : "Atividade adicionada ao calendário")
+      aoFechar()
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Não foi possível salvar.")
+    }
+  }
 
   return (
     <form onSubmit={enviar} className="space-y-4 pt-1">
@@ -725,29 +728,29 @@ function FormularioEvento({
         </Botao>
       </div>
     </form>
-  );
+  )
 }
 
 function DialogoConfirmarExclusao({
   evento,
   aoFechar,
 }: {
-  evento: EventoAcademico | null;
-  aoFechar: () => void;
+  evento: EventoAcademico | null
+  aoFechar: () => void
 }) {
-  const apagar = useApagarEventoAcademico();
-  const toast = useToast();
+  const apagar = useApagarEventoAcademico()
+  const toast = useToast()
 
   const confirmar = async () => {
-    if (!evento) return;
+    if (!evento) return
     try {
-      await apagar.mutateAsync(evento.id);
-      toast("Atividade removida do calendário");
-      aoFechar();
+      await apagar.mutateAsync(evento.id)
+      toast("Atividade removida do calendário")
+      aoFechar()
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Não foi possível apagar.", "erro");
+      toast(e instanceof Error ? e.message : "Não foi possível apagar.", "erro")
     }
-  };
+  }
 
   return (
     <Dialogo
@@ -774,5 +777,24 @@ function DialogoConfirmarExclusao({
         </p>
       )}
     </Dialogo>
-  );
+  )
+}
+
+function IconeLapis({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  )
+}
+
+function IconeLixeira({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M3 6h18" />
+      <path d="M8 6V4h8v2" />
+      <path d="M6 6l1 14h10l1-14" />
+    </svg>
+  )
 }

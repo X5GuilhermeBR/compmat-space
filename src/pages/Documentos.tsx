@@ -1,31 +1,31 @@
-import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   extrairIdGoogleDrive,
   urlDownloadDocumento,
   urlExternaDocumento,
   urlVisualizacaoDocumento,
-} from "../config/documentos";
+} from "../config/documentos"
 import {
   MAX_CATEGORIA_ANEXO,
   MAX_DESCRICAO_ANEXO,
   MAX_TITULO_ANEXO,
   MAX_URL_ANEXO,
   validarAnexo,
-} from "../domain/anexos";
-import type { Anexo, Usuario } from "../domain/tipos";
-import { useAnexos, useApagarAnexo, useSalvarAnexo } from "../lib/consultas";
-import { Botao, Campo, classeInput, cx, Dialogo, IconeBusca, IconeMais, IconeSeta, IconeX, Spinner, useTelaEstreita, useToast } from "../components/ui";
+} from "../domain/anexos"
+import type { Anexo, Usuario } from "../domain/tipos"
+import { useAnexos, useApagarAnexo, useSalvarAnexo } from "../lib/consultas"
+import { Botao, Campo, classeInput, cx, Dialogo, IconeBusca, IconeMais, IconeSeta, IconeX, Spinner, useTelaEstreita, useToast } from "../components/ui"
 
 function formatarAtualizacao(valor?: string): string | null {
-  if (!valor) return null;
+  if (!valor) return null
   if (/^\d{4}-\d{2}-\d{2}T/.test(valor)) {
-    const d = new Date(valor);
+    const d = new Date(valor)
     if (!Number.isNaN(d.getTime())) {
-      return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+      return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" })
     }
   }
-  return valor;
+  return valor
 }
 
 export function Documentos({
@@ -34,81 +34,81 @@ export function Documentos({
   aoSelecionarDocumento,
   aoVoltar,
 }: {
-  usuario: Usuario;
-  documentoInicialId?: string | null;
-  aoSelecionarDocumento?: (id: string | null) => void;
-  aoVoltar: () => void;
+  usuario: Usuario
+  documentoInicialId?: string | null
+  aoSelecionarDocumento?: (id: string | null) => void
+  aoVoltar: () => void
 }) {
-  const consulta = useAnexos();
-  const documentos = useMemo(() => consulta.data ?? [], [consulta.data]);
-  const telaEstreita = useTelaEstreita();
-  const [busca, setBusca] = useState("");
-  const [selecionadoId, setSelecionadoId] = useState<string | null>(documentoInicialId);
-  const [listaAbertaMobile, setListaAbertaMobile] = useState(() => !documentoInicialId);
-  const [iframeCarregadoChave, setIframeCarregadoChave] = useState<string | null>(null);
-  const [editando, setEditando] = useState<Anexo | "novo" | null>(null);
-  const [apagando, setApagando] = useState<Anexo | null>(null);
-  const autoSelecionou = useRef(false);
+  const consulta = useAnexos()
+  const documentos = useMemo(() => consulta.data ?? [], [consulta.data])
+  const telaEstreita = useTelaEstreita()
+  const [busca, setBusca] = useState("")
+  const [selecionadoId, setSelecionadoId] = useState<string | null>(documentoInicialId)
+  const [listaAbertaMobile, setListaAbertaMobile] = useState(() => !documentoInicialId)
+  const [iframeCarregadoChave, setIframeCarregadoChave] = useState<string | null>(null)
+  const [editando, setEditando] = useState<Anexo | "novo" | null>(null)
+  const [apagando, setApagando] = useState<Anexo | null>(null)
+  const autoSelecionou = useRef(false)
 
   // Quando só há 1 anexo cadastrado (ex.: Deliberação UERJ), abre direto no desktop para poupar um clique.
   useEffect(() => {
-    if (autoSelecionou.current || documentoInicialId || telaEstreita || documentos.length !== 1) return;
-    autoSelecionou.current = true;
-    setSelecionadoId(documentos[0].id);
-    aoSelecionarDocumento?.(documentos[0].id);
-  }, [documentos, documentoInicialId, telaEstreita, aoSelecionarDocumento]);
+    if (autoSelecionou.current || documentoInicialId || telaEstreita || documentos.length !== 1) return
+    autoSelecionou.current = true
+    setSelecionadoId(documentos[0].id)
+    aoSelecionarDocumento?.(documentos[0].id)
+  }, [documentos, documentoInicialId, telaEstreita, aoSelecionarDocumento])
 
   const ativo = useMemo(
     () => (selecionadoId ? documentos.find((d) => d.id === selecionadoId) ?? null : null),
     [documentos, selecionadoId],
-  );
+  )
 
-  const iframeChave = ativo ? `${ativo.id}:${ativo.url}` : null;
-  const iframeCarregando = iframeChave !== null && iframeCarregadoChave !== iframeChave;
+  const iframeChave = ativo ? `${ativo.id}:${ativo.url}` : null
+  const iframeCarregando = iframeChave !== null && iframeCarregadoChave !== iframeChave
 
   const filtrados = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
-    if (!termo) return documentos;
+    const termo = busca.trim().toLowerCase()
+    if (!termo) return documentos
     return documentos.filter(
       (d) =>
         d.titulo.toLowerCase().includes(termo) ||
         d.descricao?.toLowerCase().includes(termo) ||
         d.categoria?.toLowerCase().includes(termo),
-    );
-  }, [documentos, busca]);
+    )
+  }, [documentos, busca])
 
-  const temCategorias = useMemo(() => documentos.some((d) => d.categoria?.trim()), [documentos]);
+  const temCategorias = useMemo(() => documentos.some((d) => d.categoria?.trim()), [documentos])
 
   const grupos = useMemo(() => {
-    if (!temCategorias) return [{ categoria: null as string | null, itens: filtrados }];
-    const mapa = new Map<string, Anexo[]>();
+    if (!temCategorias) return [{ categoria: null as string | null, itens: filtrados }]
+    const mapa = new Map<string, Anexo[]>()
     for (const doc of filtrados) {
-      const cat = doc.categoria?.trim() || "Geral";
-      const lista = mapa.get(cat);
-      if (lista) lista.push(doc);
-      else mapa.set(cat, [doc]);
+      const cat = doc.categoria?.trim() || "Geral"
+      const lista = mapa.get(cat)
+      if (lista) lista.push(doc)
+      else mapa.set(cat, [doc])
     }
-    return [...mapa.entries()].map(([categoria, itens]) => ({ categoria, itens }));
-  }, [filtrados, temCategorias]);
+    return [...mapa.entries()].map(([categoria, itens]) => ({ categoria, itens }))
+  }, [filtrados, temCategorias])
 
   const escolher = (doc: Anexo) => {
-    setSelecionadoId(doc.id);
-    aoSelecionarDocumento?.(doc.id);
-    if (telaEstreita) setListaAbertaMobile(false);
-  };
+    setSelecionadoId(doc.id)
+    aoSelecionarDocumento?.(doc.id)
+    if (telaEstreita) setListaAbertaMobile(false)
+  }
 
   const limparSelecao = () => {
-    setSelecionadoId(null);
-    aoSelecionarDocumento?.(null);
-  };
+    setSelecionadoId(null)
+    aoSelecionarDocumento?.(null)
+  }
 
-  const urlVisualizacao = ativo ? urlVisualizacaoDocumento(ativo) : null;
-  const urlExterna = ativo ? urlExternaDocumento(ativo) : null;
-  const urlDownload = ativo ? urlDownloadDocumento(ativo) : null;
-  const ehDrive = ativo ? extrairIdGoogleDrive(ativo.url) !== null : false;
-  const ativoAtualizado = formatarAtualizacao(ativo?.atualizadoEm);
+  const urlVisualizacao = ativo ? urlVisualizacaoDocumento(ativo) : null
+  const urlExterna = ativo ? urlExternaDocumento(ativo) : null
+  const urlDownload = ativo ? urlDownloadDocumento(ativo) : null
+  const ehDrive = ativo ? extrairIdGoogleDrive(ativo.url) !== null : false
+  const ativoAtualizado = formatarAtualizacao(ativo?.atualizadoEm)
 
-  const totalTexto = documentos.length === 1 ? "1 anexo" : `${documentos.length} anexos`;
+  const totalTexto = documentos.length === 1 ? "1 anexo" : `${documentos.length} anexos`
 
   const barraLateral = (
     <aside
@@ -178,8 +178,8 @@ export function Documentos({
                 )}
                 <ul className="space-y-1">
                   {grupo.itens.map((doc) => {
-                    const selecionado = ativo?.id === doc.id;
-                    const dataDoc = formatarAtualizacao(doc.atualizadoEm);
+                    const selecionado = ativo?.id === doc.id
+                    const dataDoc = formatarAtualizacao(doc.atualizadoEm)
                     return (
                       <li key={doc.id}>
                         <button
@@ -218,7 +218,7 @@ export function Documentos({
                           </span>
                         </button>
                       </li>
-                    );
+                    )
                   })}
                 </ul>
               </div>
@@ -227,16 +227,12 @@ export function Documentos({
         )}
       </div>
     </aside>
-  );
+  )
 
   return (
     <main className="mx-auto max-w-7xl space-y-4 px-4 pb-8 pt-4 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <Botao tamanho="sm" onClick={aoVoltar}>
-            <IconeSeta direcao="esquerda" className="size-3.5" />
-            Voltar ao mapa
-          </Botao>
           <div className="min-w-0">
             <h1 className="truncate text-lg font-semibold tracking-tight">Anexos</h1>
           </div>
@@ -412,24 +408,24 @@ export function Documentos({
             alvo={editando}
             aoFechar={() => setEditando(null)}
             aoSalvar={(salvo) => {
-              setEditando(null);
-              setSelecionadoId(salvo.id);
-              aoSelecionarDocumento?.(salvo.id);
-              if (telaEstreita) setListaAbertaMobile(false);
+              setEditando(null)
+              setSelecionadoId(salvo.id)
+              aoSelecionarDocumento?.(salvo.id)
+              if (telaEstreita) setListaAbertaMobile(false)
             }}
           />
           <DialogoApagarAnexo
             anexo={apagando}
             aoFechar={() => setApagando(null)}
             aoApagar={(id) => {
-              setApagando(null);
-              if (selecionadoId === id) limparSelecao();
+              setApagando(null)
+              if (selecionadoId === id) limparSelecao()
             }}
           />
         </>
       )}
     </main>
-  );
+  )
 }
 
 function DialogoAnexo({
@@ -437,11 +433,11 @@ function DialogoAnexo({
   aoFechar,
   aoSalvar,
 }: {
-  alvo: Anexo | "novo" | null;
-  aoFechar: () => void;
-  aoSalvar: (salvo: Anexo) => void;
+  alvo: Anexo | "novo" | null
+  aoFechar: () => void
+  aoSalvar: (salvo: Anexo) => void
 }) {
-  const existente = alvo && alvo !== "novo" ? alvo : null;
+  const existente = alvo && alvo !== "novo" ? alvo : null
   return (
     <Dialogo
       aberto={alvo !== null}
@@ -459,7 +455,7 @@ function DialogoAnexo({
         />
       )}
     </Dialogo>
-  );
+  )
 }
 
 function FormularioAnexo({
@@ -467,39 +463,39 @@ function FormularioAnexo({
   aoFechar,
   aoSalvar,
 }: {
-  existente: Anexo | null;
-  aoFechar: () => void;
-  aoSalvar: (salvo: Anexo) => void;
+  existente: Anexo | null
+  aoFechar: () => void
+  aoSalvar: (salvo: Anexo) => void
 }) {
-  const salvar = useSalvarAnexo();
-  const toast = useToast();
-  const [titulo, setTitulo] = useState(existente?.titulo ?? "");
-  const [url, setUrl] = useState(existente?.url ?? "");
-  const [descricao, setDescricao] = useState(existente?.descricao ?? "");
-  const [categoria, setCategoria] = useState(existente?.categoria ?? "");
-  const [erro, setErro] = useState<string | null>(null);
+  const salvar = useSalvarAnexo()
+  const toast = useToast()
+  const [titulo, setTitulo] = useState(existente?.titulo ?? "")
+  const [url, setUrl] = useState(existente?.url ?? "")
+  const [descricao, setDescricao] = useState(existente?.descricao ?? "")
+  const [categoria, setCategoria] = useState(existente?.categoria ?? "")
+  const [erro, setErro] = useState<string | null>(null)
 
   const enviar = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErro(null);
-    let dados;
+    e.preventDefault()
+    setErro(null)
+    let dados
     try {
-      dados = validarAnexo({ titulo, url, descricao, categoria });
+      dados = validarAnexo({ titulo, url, descricao, categoria })
     } catch (err) {
-      setErro(err instanceof Error ? err.message : "Verifique os dados informados.");
-      return;
+      setErro(err instanceof Error ? err.message : "Verifique os dados informados.")
+      return
     }
 
     try {
-      const salvo = await salvar.mutateAsync({ ...(existente ? { id: existente.id } : {}), ...dados });
-      toast(existente ? "Anexo atualizado" : "Anexo adicionado");
-      aoSalvar(salvo);
+      const salvo = await salvar.mutateAsync({ ...(existente ? { id: existente.id } : {}), ...dados })
+      toast(existente ? "Anexo atualizado" : "Anexo adicionado")
+      aoSalvar(salvo)
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Não foi possível salvar o anexo.", "erro");
+      toast(err instanceof Error ? err.message : "Não foi possível salvar o anexo.", "erro")
     }
-  };
+  }
 
-  const restante = MAX_DESCRICAO_ANEXO - descricao.length;
+  const restante = MAX_DESCRICAO_ANEXO - descricao.length
 
   return (
     <form onSubmit={enviar} className="space-y-4 pt-1">
@@ -509,8 +505,8 @@ function FormularioAnexo({
           maxLength={MAX_TITULO_ANEXO}
           value={titulo}
           onChange={(e) => {
-            setTitulo(e.target.value);
-            if (erro) setErro(null);
+            setTitulo(e.target.value)
+            if (erro) setErro(null)
           }}
           placeholder="Ex.: Deliberação UERJ nº12/2023"
           required
@@ -527,8 +523,8 @@ function FormularioAnexo({
           maxLength={MAX_URL_ANEXO}
           value={url}
           onChange={(e) => {
-            setUrl(e.target.value);
-            if (erro) setErro(null);
+            setUrl(e.target.value)
+            if (erro) setErro(null)
           }}
           placeholder="https://..."
           required
@@ -541,8 +537,8 @@ function FormularioAnexo({
           maxLength={MAX_DESCRICAO_ANEXO}
           value={descricao}
           onChange={(e) => {
-            setDescricao(e.target.value);
-            if (erro) setErro(null);
+            setDescricao(e.target.value)
+            if (erro) setErro(null)
           }}
           placeholder="Breve resumo exibido abaixo do título (hover mostra completo)."
           className="w-full resize-none rounded-xl border border-borda bg-surface px-3.5 py-2.5 text-sm outline-none transition placeholder:text-suave/70 focus:border-destaque focus:ring-4 focus:ring-destaque/15"
@@ -555,8 +551,8 @@ function FormularioAnexo({
           maxLength={MAX_CATEGORIA_ANEXO}
           value={categoria}
           onChange={(e) => {
-            setCategoria(e.target.value);
-            if (erro) setErro(null);
+            setCategoria(e.target.value)
+            if (erro) setErro(null)
           }}
           placeholder="Ex.: Normas, Tutoriais"
         />
@@ -573,7 +569,7 @@ function FormularioAnexo({
         </Botao>
       </div>
     </form>
-  );
+  )
 }
 
 function DialogoApagarAnexo({
@@ -581,24 +577,24 @@ function DialogoApagarAnexo({
   aoFechar,
   aoApagar,
 }: {
-  anexo: Anexo | null;
-  aoFechar: () => void;
-  aoApagar: (id: string) => void;
+  anexo: Anexo | null
+  aoFechar: () => void
+  aoApagar: (id: string) => void
 }) {
-  const apagar = useApagarAnexo();
-  const toast = useToast();
+  const apagar = useApagarAnexo()
+  const toast = useToast()
 
   const confirmar = async () => {
-    if (!anexo) return;
+    if (!anexo) return
     try {
-      await apagar.mutateAsync(anexo.id);
-      toast("Anexo apagado");
-      aoApagar(anexo.id);
+      await apagar.mutateAsync(anexo.id)
+      toast("Anexo apagado")
+      aoApagar(anexo.id)
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Não foi possível apagar o anexo.", "erro");
-      aoFechar();
+      toast(err instanceof Error ? err.message : "Não foi possível apagar o anexo.", "erro")
+      aoFechar()
     }
-  };
+  }
 
   return (
     <Dialogo
@@ -623,7 +619,7 @@ function DialogoApagarAnexo({
         </p>
       )}
     </Dialogo>
-  );
+  )
 }
 
 export function IconePdf({ className = "size-4" }: { className?: string }) {
@@ -633,7 +629,7 @@ export function IconePdf({ className = "size-4" }: { className?: string }) {
       <path d="M14 3v5h5" />
       <path d="M9 13h6M9 17h4" />
     </svg>
-  );
+  )
 }
 
 function IconeAbrirExterno({ className = "size-4" }: { className?: string }) {
@@ -643,7 +639,7 @@ function IconeAbrirExterno({ className = "size-4" }: { className?: string }) {
       <path d="M10 14L19 5" />
       <path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5" />
     </svg>
-  );
+  )
 }
 
 function IconeBaixar({ className = "size-4" }: { className?: string }) {
@@ -653,7 +649,7 @@ function IconeBaixar({ className = "size-4" }: { className?: string }) {
       <path d="M7.5 10.5L12 15l4.5-4.5" />
       <path d="M5 19h14" />
     </svg>
-  );
+  )
 }
 
 function IconeLapis({ className = "size-4" }: { className?: string }) {
@@ -662,7 +658,7 @@ function IconeLapis({ className = "size-4" }: { className?: string }) {
       <path d="M12 20h9" />
       <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
     </svg>
-  );
+  )
 }
 
 function IconeLixeira({ className = "size-4" }: { className?: string }) {
@@ -672,7 +668,7 @@ function IconeLixeira({ className = "size-4" }: { className?: string }) {
       <path d="M8 6V4h8v2" />
       <path d="M6 6l1 14h10l1-14" />
     </svg>
-  );
+  )
 }
 
 function IconeAtualizar({ className = "size-4" }: { className?: string }) {
@@ -681,5 +677,5 @@ function IconeAtualizar({ className = "size-4" }: { className?: string }) {
       <path d="M20 11a8 8 0 1 0-2.3 5.7" />
       <path d="M20 4v7h-7" />
     </svg>
-  );
+  )
 }
