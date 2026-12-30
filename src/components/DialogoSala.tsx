@@ -1,11 +1,11 @@
-import { motion } from "framer-motion";
-import { useEffect, useState, type ReactNode } from "react";
-import { LOCAL_SALA, NOME_SALA, NUMERO_SALA, REGRAS_SALA, SEMESTRE } from "../config/app";
-import { TURNOS, TURNO_INFO, type Usuario } from "../domain/tipos";
-import { ConteudoEstoque, ConteudoPix, IconePix } from "./PainelSala";
-import { Botao, cx, Dialogo, Segmentado } from "./ui";
+import { motion } from "framer-motion"
+import { useEffect, useState, type ReactNode } from "react"
+import { LOCAL_SALA, NOME_SALA, NUMERO_SALA, REGRAS_SALA, SEMESTRE } from "../config/app"
+import { TURNOS, TURNO_INFO, type Usuario } from "../domain/tipos"
+import { ConteudoEstoque, ConteudoPix, IconePix } from "./PainelSala"
+import { Botao, cx, Dialogo, Segmentado } from "./ui"
 
-export type AbaDialogoSala = "pix" | "estoque" | "regras";
+export type AbaDialogoSala = "pix" | "estoque" | "regras"
 
 export function DialogoSala({
   aba,
@@ -14,22 +14,22 @@ export function DialogoSala({
   aoAbrirAnexos,
   usuario,
 }: {
-  aba: AbaDialogoSala | null;
-  aoMudarAba: (nova: AbaDialogoSala) => void;
-  aoFechar: () => void;
-  aoAbrirAnexos: () => void;
-  usuario: Usuario;
+  aba: AbaDialogoSala | null
+  aoMudarAba: (nova: AbaDialogoSala) => void
+  aoFechar: () => void
+  aoAbrirAnexos: () => void
+  usuario: Usuario
 }) {
-  const [abaInterna, setAbaInterna] = useState<AbaDialogoSala>(aba ?? "pix");
+  const [abaInterna, setAbaInterna] = useState<AbaDialogoSala>(aba ?? "pix")
 
   useEffect(() => {
-    if (aba) setAbaInterna(aba);
-  }, [aba]);
+    if (aba) setAbaInterna(aba)
+  }, [aba])
 
   const trocar = (nova: AbaDialogoSala) => {
-    setAbaInterna(nova);
-    aoMudarAba(nova);
-  };
+    setAbaInterna(nova)
+    aoMudarAba(nova)
+  }
 
   return (
     <Dialogo
@@ -52,14 +52,13 @@ export function DialogoSala({
           opcoes={[
             { valor: "pix", rotulo: "Contribuir (Pix)" },
             { valor: "estoque", rotulo: "Água & Café" },
-            { valor: "regras", rotulo: "Sala & Regras" },
           ]}
         />
 
         {/* Mantém as abas sobrepostas na mesma grade para o modal não pular de altura ao clicar. */}
         <div className="grid items-start">
           <PainelAba ativa={abaInterna === "pix"}>
-            <ConteudoPix tamanhoQr="size-48" />
+            <ConteudoPix tamanhoQr="size-36 sm:size-48" />
           </PainelAba>
 
           <PainelAba ativa={abaInterna === "estoque"}>
@@ -107,8 +106,8 @@ export function DialogoSala({
                   tamanho="sm"
                   className="shrink-0 whitespace-nowrap"
                   onClick={() => {
-                    aoFechar();
-                    aoAbrirAnexos();
+                    aoFechar()
+                    aoAbrirAnexos()
                   }}
                 >
                   Ver anexos
@@ -119,7 +118,7 @@ export function DialogoSala({
         </div>
       </div>
     </Dialogo>
-  );
+  )
 }
 
 function PainelAba({ ativa, children }: { ativa: boolean; children: ReactNode }) {
@@ -133,5 +132,5 @@ function PainelAba({ ativa, children }: { ativa: boolean; children: ReactNode })
     >
       {children}
     </motion.div>
-  );
+  )
 }

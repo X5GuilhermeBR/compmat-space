@@ -3,8 +3,9 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToastProvider } from "../components/ui";
 import { DOCUMENTOS } from "../config/documentos";
+import { EVENTOS_ACADEMICOS_INICIAIS } from "../domain/calendarioAcademico";
 import { repositorio } from "../data";
-import type { Usuario } from "../domain/tipos";
+import type { ItemEstoque, Reserva, Usuario } from "../domain/tipos";
 import { Mapa } from "./Mapa";
 
 const ana: Usuario = { email: "ana.souza@gmail.com", nome: "Ana Souza", habilitado: true, admin: false };
@@ -22,14 +23,30 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-function montar(usuario: Usuario = ana) {
-  vi.spyOn(repositorio, "ocupacao").mockResolvedValue([]);
-  vi.spyOn(repositorio, "avisos").mockResolvedValue([]);
-  vi.spyOn(repositorio, "anexos").mockResolvedValue(DOCUMENTOS);
-  vi.spyOn(repositorio, "estoque").mockResolvedValue([
+function montar(usuario: Usuario = ana, reservasIniciais: Reserva[] = []) {
+  let reservas = [...reservasIniciais];
+  let estoqueAtual: ItemEstoque[] = [
     { item: "Galões de água", quantidade: 3 },
     { item: "Pacotes de café", quantidade: 0 },
-  ]);
+  ];
+  vi.spyOn(repositorio, "ocupacao").mockImplementation(async () => [...reservas]);
+  vi.spyOn(repositorio, "avisos").mockResolvedValue([]);
+  vi.spyOn(repositorio, "anexos").mockResolvedValue(DOCUMENTOS);
+  vi.spyOn(repositorio, "eventosAcademicos").mockResolvedValue(EVENTOS_ACADEMICOS_INICIAIS);
+  vi.spyOn(repositorio, "estoque").mockImplementation(async () => [...estoqueAtual]);
+  const avisarEstoque = vi.spyOn(repositorio, "avisarEstoque").mockImplementation(async (item: string) => {
+    estoqueAtual = estoqueAtual.map((it) => (it.item === item ? { ...it, avisoFalta: "Sinalizado por Ana" } : it));
+    return [...estoqueAtual];
+  });
+  const cancelar = vi.spyOn(repositorio, "cancelar").mockImplementation(async (id: string, datas?: string[]) => {
+    const idx = reservas.findIndex((r) => r.id === id);
+    const atualizada: Reserva = {
+      ...reservas[idx],
+      excecoes: [...reservas[idx].excecoes, ...(datas ?? [])],
+    };
+    reservas[idx] = atualizada;
+    return atualizada;
+  });
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={cliente}>
@@ -38,6 +55,7 @@ function montar(usuario: Usuario = ana) {
       </ToastProvider>
     </QueryClientProvider>,
   );
+  return { avisarEstoque, cancelar };
 }
 
 describe("Mapa UX e Navegação", () => {
@@ -85,5 +103,47 @@ describe("Mapa UX e Navegação", () => {
     expect(campoBusca).toHaveValue("Ana");
     await userEvent.keyboard("{Escape}");
     expect(campoBusca).toHaveValue("");
+  });
+
+  it("shows weather, 1-click day release, quick out-of-stock alert, and Academic Calendar", async () => {
+    const reservaAna: Reserva = {
+      id: "r_ana",
+      semestre: "2027-1",
+      baia: 4,
+      nomeDiscente: "Ana Souza",
+      emailDiscente: ana.email,
+      nivel: "mestrado",
+      turnos: ["manha", "tarde"],
+      regra: { modo: "periodo", inicio: "2027-03-01", fim: "2027-07-31" },
+      excecoes: [],
+      status: "ativa",
+      criadoEm: "2027-02-20T12:00:00.000Z",
+      atualizadoEm: "2027-02-20T12:00:00.000Z",
+    };
+    const { avisarEstoque, cancelar } = montar(ana, [reservaAna]);
+
+    // Clima e chuva
+    expect(await screen.findByRole("region", { name: /Clima e previsão de chuva na UERJ/i })).toHaveTextContent(/% chuva/i);
+    expect(screen.queryByLabelText("Termômetro da semana")).not.toBeInTheDocument();
+
+    // Botão 1-clique para liberar o dia no card Sua mesa
+    const botaoLiberar = await screen.findByRole("button", { name: /Liberar só/i });
+    await userEvent.click(botaoLiberar);
+    expect(cancelar).toHaveBeenCalledTimes(1);
+
+    // Aviso rápido "Avisar que acabou" por discente
+    await userEvent.click(screen.getByRole("button", { name: /Galões de água:/i }));
+    const modal = await screen.findByRole("dialog");
+    await userEvent.click(within(modal).getByRole("button", { name: /Avisar que Galões de água acabou/i }));
+    expect(avisarEstoque).toHaveBeenCalledWith("Galões de água");
+    expect(await within(modal).findByText("Sinalizado por Ana")).toBeInTheDocument();
+    await userEvent.click(within(modal).getByRole("button", { name: "Fechar" }));
+
+    // Aba de Calendário Acadêmico (também acessível pelo botão de ícone na navbar mobile)
+    const cabecalho = screen.getByRole("banner");
+    expect(within(cabecalho).getByRole("button", { name: "Calendário acadêmico" })).toBeInTheDocument();
+    await userEvent.click(within(cabecalho).getByRole("button", { name: "Calendário acadêmico" }));
+    expect(await screen.findByText(/Semana de Avaliações Parciais \(P1\)/i, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText(/Estrutura pedagógica/i)).toBeInTheDocument();
   });
 });

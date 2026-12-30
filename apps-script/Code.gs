@@ -57,9 +57,17 @@ var COLUNAS = {
   feriados: ["data", "descricao"],
   orientadores: ["nome"],
   avisos: ["id", "texto", "criado_por", "nome_autor", "criado_em"],
-  estoque: ["item", "quantidade", "observacao"],
+  estoque: ["item", "quantidade", "observacao", "aviso_falta"],
   anexos: ["id", "titulo", "descricao", "url", "categoria", "atualizado_em", "atualizado_por"],
+  calendario: ["id", "titulo", "tipo", "data", "data_fim", "disciplina", "descricao", "horario", "atualizado_em", "atualizado_por"],
 };
+
+var TIPOS_EVENTO = ["prova", "entrega", "defesa", "prazo", "evento"];
+var MAX_EVENTOS_ACADEMICOS = 100;
+var MAX_TITULO_EVENTO = 120;
+var MAX_DISCIPLINA_EVENTO = 80;
+var MAX_DESCRICAO_EVENTO = 320;
+var MAX_HORARIO_EVENTO = 40;
 
 /** Igual a src/domain/estoque.ts. */
 var MAX_ITENS_ESTOQUE = 8;
@@ -77,8 +85,8 @@ var MAX_URL_ANEXO = 1000;
 /** Linhas com que as abas nascem. */
 var LINHAS_PADRAO = {
   estoque: [
-    ["Galões de água", "0", ""],
-    ["Pacotes de café", "0", ""],
+    ["Galões de água", "0", "", ""],
+    ["Pacotes de café", "0", "", ""],
   ],
   anexos: [
     [
@@ -90,6 +98,12 @@ var LINHAS_PADRAO = {
       "2026-12-25T00:00:00.000Z",
       "",
     ],
+  ],
+  calendario: [
+    ["cal_aula_inaugural", "Início das aulas e Aula Inaugural 2027/1", "evento", "2027-03-01", "", "PPG-CompMat", "Boas-vindas aos ingressantes e apresentação das linhas de pesquisa.", "14h – 16h", "2027-02-20T12:00:00.000Z", ""],
+    ["cal_semana_p1", "Semana de Avaliações Parciais (P1)", "prova", "2027-04-26", "2027-04-30", "Disciplinas 2027/1", "Primeira rodada de provas das disciplinas do semestre.", "", "2027-02-20T12:00:00.000Z", ""],
+    ["cal_trabalhos_finais", "Entrega dos Trabalhos Finais de Disciplina", "entrega", "2027-06-28", "", "Disciplinas 2027/1", "Prazo unificado para envio dos projetos finais.", "Até 23h59", "2027-02-20T12:00:00.000Z", ""],
+    ["cal_semana_p2", "Semana de Avaliações Finais (P2)", "prova", "2027-07-05", "2027-07-09", "Disciplinas 2027/1", "Avaliações finais escritas do semestre.", "", "2027-02-20T12:00:00.000Z", ""],
   ],
 };
 
@@ -181,9 +195,13 @@ function executar(corpo) {
     apagarAviso: acaoApagarAviso,
     estoque: acaoEstoque,
     salvarEstoque: acaoSalvarEstoque,
+    avisarEstoque: acaoAvisarEstoque,
     anexos: acaoAnexos,
     salvarAnexo: acaoSalvarAnexo,
     apagarAnexo: acaoApagarAnexo,
+    calendario: acaoCalendario,
+    salvarEventoCalendario: acaoSalvarEventoCalendario,
+    apagarEventoCalendario: acaoApagarEventoCalendario,
     orientadores: acaoOrientadores,
     reservar: acaoReservar,
     cancelar: acaoCancelar,
@@ -538,10 +556,30 @@ function acaoSalvarEstoque(corpo, id) {
     if (ultima >= 2) tabela.sheet.getRange(2, 1, ultima - 1, tabela.cabecalho.length).clearContent();
     if (itens.length) {
       var linhas = itens.map(function (it) {
-        return montarLinha(tabela.cabecalho, { item: it.item, quantidade: it.quantidade === null ? "" : it.quantidade, observacao: it.observacao || "" });
+        return montarLinha(tabela.cabecalho, { item: it.item, quantidade: it.quantidade === null ? "" : it.quantidade, observacao: it.observacao || "", aviso_falta: "" });
       });
       tabela.sheet.getRange(2, 1, linhas.length, tabela.cabecalho.length).setValues(linhas);
     }
+    return lerEstoque();
+  });
+}
+
+/** Qualquer discente liberado pode avisar rapidamente que um item da sala acabou. */
+function acaoAvisarEstoque(corpo, id) {
+  var alvo = String(corpo.item || "").trim().toLowerCase();
+  if (!alvo) throw erro("dados-invalidos", "Informe o item.");
+  return comTrava(function () {
+    var autor = exigirHabilitado(id);
+    garantirAba("estoque");
+    garantirColuna("estoque", "aviso_falta");
+    var tabela = lerTabela("estoque");
+    var linha = tabela.linhas.filter(function (l) {
+      return String(l.valores.item || "").trim().toLowerCase() === alvo;
+    })[0];
+    if (!linha) throw erro("sem-datas", "Item não encontrado na lista da sala.");
+    var primeiroNome = String(autor.nome || "").trim().split(/\s+/)[0] || autor.nome;
+    linha.valores.aviso_falta = "Sinalizado por " + primeiroNome;
+    gravarLinha("estoque", tabela, linha);
     return lerEstoque();
   });
 }
@@ -554,7 +592,10 @@ function lerEstoque() {
     })
     .map(function (l) {
       var n = parseInt(String(l.valores.quantidade || "").replace(/\D+/g, ""), 10);
-      return { item: l.valores.item, quantidade: isNaN(n) ? null : n, observacao: l.valores.observacao || undefined };
+      var obj = { item: l.valores.item, quantidade: isNaN(n) ? null : n };
+      if (l.valores.observacao) obj.observacao = l.valores.observacao;
+      if (l.valores.aviso_falta) obj.avisoFalta = l.valores.aviso_falta;
+      return obj;
     });
 }
 
@@ -667,6 +708,133 @@ function acaoApagarAnexo(corpo, id) {
     if (!linha) throw erro("sem-datas", "Anexo não encontrado.");
     tabela.sheet.deleteRow(linha.numero);
     return lerAnexos();
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Calendário Acadêmico (provas, entregas, qualificações/defesas, prazos e eventos)
+// ---------------------------------------------------------------------------------------------
+
+function validarEventoCalendario(bruto) {
+  if (!bruto || typeof bruto !== "object") throw erro("dados-invalidos", "Dados da atividade ausentes.");
+  var titulo = String(bruto.titulo || "").replace(/\s+/g, " ").trim();
+  var tipo = String(bruto.tipo || "").trim();
+  var data = normalizarData(bruto.data);
+  var dataFim = bruto.dataFim ? normalizarData(bruto.dataFim) : "";
+  var disciplina = String(bruto.disciplina || "").replace(/\s+/g, " ").trim();
+  var descricao = String(bruto.descricao || "").replace(/\r\n?/g, "\n").trim();
+  var horario = String(bruto.horario || "").replace(/\s+/g, " ").trim();
+
+  if (!titulo) throw erro("dados-invalidos", "Informe o título da atividade acadêmica.");
+  if (titulo.length > MAX_TITULO_EVENTO) throw erro("dados-invalidos", "O título pode ter no máximo " + MAX_TITULO_EVENTO + " caracteres.");
+  if (TIPOS_EVENTO.indexOf(tipo) < 0) throw erro("dados-invalidos", "Escolha uma categoria pedagógica válida.");
+  if (!ehDataIso(data)) throw erro("dados-invalidos", "Informe uma data válida.");
+  if (bruto.dataFim && !ehDataIso(dataFim)) throw erro("dados-invalidos", "A data final é inválida.");
+  if (dataFim && dataFim < data) throw erro("dados-invalidos", "A data final não pode ser anterior à data inicial.");
+  if (disciplina.length > MAX_DISCIPLINA_EVENTO) throw erro("dados-invalidos", "A disciplina pode ter no máximo " + MAX_DISCIPLINA_EVENTO + " caracteres.");
+  if (descricao.length > MAX_DESCRICAO_EVENTO) throw erro("dados-invalidos", "A descrição pode ter no máximo " + MAX_DESCRICAO_EVENTO + " caracteres.");
+  if (horario.length > MAX_HORARIO_EVENTO) throw erro("dados-invalidos", "O horário pode ter no máximo " + MAX_HORARIO_EVENTO + " caracteres.");
+
+  return {
+    titulo: titulo,
+    tipo: tipo,
+    data: data,
+    dataFim: dataFim && dataFim !== data ? dataFim : "",
+    disciplina: disciplina,
+    descricao: descricao,
+    horario: horario,
+  };
+}
+
+function paraEventoCalendario(v) {
+  var data = normalizarData(v.data);
+  var dataFim = normalizarData(v.data_fim);
+  var ev = { id: v.id, titulo: v.titulo, tipo: TIPOS_EVENTO.indexOf(v.tipo) >= 0 ? v.tipo : "evento", data: data };
+  if (dataFim && dataFim !== data) ev.dataFim = dataFim;
+  if (v.disciplina) ev.disciplina = v.disciplina;
+  if (v.descricao) ev.descricao = v.descricao;
+  if (v.horario) ev.horario = v.horario;
+  if (v.atualizado_em) ev.atualizadoEm = v.atualizado_em;
+  return ev;
+}
+
+function lerCalendario() {
+  garantirAba("calendario");
+  return lerTabela("calendario")
+    .linhas.filter(function (l) {
+      return l.valores.id && l.valores.titulo && normalizarData(l.valores.data);
+    })
+    .map(function (l) {
+      return paraEventoCalendario(l.valores);
+    })
+    .sort(function (a, b) {
+      return a.data < b.data ? -1 : a.data > b.data ? 1 : 0;
+    });
+}
+
+function acaoCalendario(_corpo, id) {
+  exigirHabilitado(id);
+  return lerCalendario();
+}
+
+function acaoSalvarEventoCalendario(corpo, id) {
+  var bruto = corpo.evento;
+  return comTrava(function () {
+    var autor = exigirHabilitado(id);
+    if (!autor.admin) throw erro("sem-permissao", "Só administradores gerenciam o calendário acadêmico.");
+    var dados = validarEventoCalendario(bruto);
+    garantirAba("calendario");
+    var tabela = lerTabela("calendario");
+    var atualizadoEm = new Date().toISOString();
+    var linhaId = bruto && bruto.id ? String(bruto.id).trim() : "";
+
+    if (linhaId) {
+      var linha = encontrarLinha(tabela, "id", linhaId);
+      if (!linha) throw erro("sem-datas", "Atividade não encontrada.");
+      linha.valores.titulo = dados.titulo;
+      linha.valores.tipo = dados.tipo;
+      linha.valores.data = dados.data;
+      linha.valores.data_fim = dados.dataFim;
+      linha.valores.disciplina = dados.disciplina;
+      linha.valores.descricao = dados.descricao;
+      linha.valores.horario = dados.horario;
+      linha.valores.atualizado_em = atualizadoEm;
+      linha.valores.atualizado_por = autor.email;
+      gravarLinha("calendario", tabela, linha);
+      return paraEventoCalendario(linha.valores);
+    }
+
+    if (lerCalendario().length >= MAX_EVENTOS_ACADEMICOS) {
+      throw erro("dados-invalidos", "No máximo " + MAX_EVENTOS_ACADEMICOS + " atividades no calendário.");
+    }
+    var novo = {
+      id: "cal_" + Utilities.getUuid().replace(/-/g, "").slice(0, 12),
+      titulo: dados.titulo,
+      tipo: dados.tipo,
+      data: dados.data,
+      data_fim: dados.dataFim,
+      disciplina: dados.disciplina,
+      descricao: dados.descricao,
+      horario: dados.horario,
+      atualizado_em: atualizadoEm,
+      atualizado_por: autor.email,
+    };
+    anexarLinha("calendario", novo);
+    return paraEventoCalendario(novo);
+  });
+}
+
+function acaoApagarEventoCalendario(corpo, id) {
+  if (!corpo.id || typeof corpo.id !== "string") throw erro("dados-invalidos", "Informe a atividade.");
+  return comTrava(function () {
+    var autor = exigirHabilitado(id);
+    if (!autor.admin) throw erro("sem-permissao", "Só administradores gerenciam o calendário acadêmico.");
+    garantirAba("calendario");
+    var tabela = lerTabela("calendario");
+    var linha = encontrarLinha(tabela, "id", corpo.id);
+    if (!linha) throw erro("sem-datas", "Atividade não encontrada.");
+    tabela.sheet.deleteRow(linha.numero);
+    return lerCalendario();
   });
 }
 

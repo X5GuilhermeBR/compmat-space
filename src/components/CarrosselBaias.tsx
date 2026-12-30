@@ -43,8 +43,8 @@ export function CarrosselBaias({
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-3 px-1">
-        <p className="text-sm text-suave">
+      <div className="flex items-center justify-between gap-2 px-1">
+        <p className="text-xs text-suave sm:text-sm">
           {semExpediente ? (
             semExpediente
           ) : (
@@ -72,7 +72,7 @@ export function CarrosselBaias({
           ref={trilho}
           role="list"
           aria-label="Mesas"
-          className="-mx-3 mt-3 grid snap-x snap-mandatory auto-cols-[minmax(8.5rem,44%)] grid-flow-col grid-rows-2 gap-2.5 overflow-x-auto scroll-px-4 px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="-mx-3 mt-2.5 grid snap-x snap-mandatory auto-cols-[minmax(6.4rem,30.5%)] grid-flow-col grid-rows-2 gap-2 overflow-x-auto scroll-px-3 px-3 pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {numeros.map((n, i) => (
             <CartaoBaia key={n} numero={n} indice={i} estado={estados.get(n)} desligado={!!semExpediente} chaveAnimacao={chaveAnimacao} aoEscolher={() => aoEscolher(n)} />
@@ -112,7 +112,7 @@ function CartaoBaia({
       transition={{ delay: Math.min(indice, 10) * 0.02 }}
       aria-label={`Mesa ${numero}${ocupante ? `, ocupada por ${ocupante.nomeDiscente}` : ", livre"}`}
       className={cx(
-        "flex h-28 snap-start flex-col justify-between rounded-2xl p-3 text-left transition active:scale-[0.98]",
+        "flex h-[5.4rem] snap-start flex-col justify-between rounded-xl p-2.5 text-left transition active:scale-[0.98]",
         desligado && "border border-borda-forte bg-surface",
         !desligado && ocupante && "border-[1.5px] border-ocupado-borda bg-ocupado-suave",
         !desligado && !ocupante && "border-[1.5px] border-livre-borda bg-livre-suave",
@@ -120,9 +120,9 @@ function CartaoBaia({
         estado?.destacada && "ring-4 ring-destaque/40",
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className={cx("text-xl font-semibold tabular-nums tracking-tight", !desligado && (ocupante ? "text-ocupado" : "text-livre"))}>{numero}</span>
-        <span className="flex gap-1" aria-hidden>
+      <div className="flex items-center justify-between gap-1.5">
+        <span className={cx("text-base font-semibold tabular-nums leading-none tracking-tight", !desligado && (ocupante ? "text-ocupado" : "text-livre"))}>{numero}</span>
+        <span className="flex gap-0.5" aria-hidden>
           {TURNOS.map((t) => (
             <span
               key={t}
@@ -135,18 +135,18 @@ function CartaoBaia({
         </span>
       </div>
       {ocupante ? (
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
           <Avatar nome={ocupante.nomeDiscente} foto={ocupante.fotoDiscente} cor="ocupado" tamanho="sm" />
           <div className="min-w-0">
-            <div className="truncate text-sm font-medium leading-tight text-texto">{ocupante.nomeDiscente.split(/\s+/)[0]}</div>
-            <div className="text-[11px] leading-tight text-ocupado/90">{NIVEL_ROTULO[ocupante.nivel]}</div>
+            <div className="truncate text-xs font-medium leading-tight text-texto">{ocupante.nomeDiscente.split(/\s+/)[0]}</div>
+            <div className="truncate text-[10px] leading-tight text-ocupado/90">{NIVEL_ROTULO[ocupante.nivel]}</div>
           </div>
         </div>
       ) : (
         <div>
-          <div className={cx("text-sm font-medium", desligado ? "text-suave" : "text-livre")}>Livre</div>
-          <div className={cx("text-[11px]", estado?.minha ? "font-medium text-destaque" : desligado ? "text-suave" : "text-livre/85")}>
-            {estado?.minha ? "Sua mesa" : "Toque para reservar"}
+          <div className={cx("text-xs font-medium leading-tight", desligado ? "text-suave" : "text-livre")}>Livre</div>
+          <div className={cx("truncate text-[10px] leading-tight", estado?.minha ? "font-medium text-destaque" : desligado ? "text-suave" : "text-livre/85")}>
+            {estado?.minha ? "Sua mesa" : "Reservar"}
           </div>
         </div>
       )}

@@ -1,11 +1,23 @@
 import { DOMINIOS_PERMITIDOS, SEMESTRE } from "../config/app";
 import { MAX_ANEXOS, validarAnexo } from "../domain/anexos";
+import { MAX_EVENTOS_ACADEMICOS, validarEventoAcademico } from "../domain/calendarioAcademico";
 import { momentoNaSala } from "../domain/datas";
 import { validarEstoque } from "../domain/estoque";
 import { cancelarReserva, ErroRegra, filtrarPrivacidade, planejarReserva, type PedidoReserva } from "../domain/regras";
-import { MAX_AVISOS, MAX_TEXTO_AVISO, type Anexo, type Aviso, type DadosAnexo, type ItemEstoque, type Reserva, type Usuario } from "../domain/tipos";
+import {
+  MAX_AVISOS,
+  MAX_TEXTO_AVISO,
+  type Anexo,
+  type Aviso,
+  type DadosAnexo,
+  type DadosEventoAcademico,
+  type EventoAcademico,
+  type ItemEstoque,
+  type Reserva,
+  type Usuario,
+} from "../domain/tipos";
 import { agora } from "../lib/relogio";
-import { anexosIniciais, dadosIniciais, estoqueInicial, ORIENTADORES } from "./mock";
+import { anexosIniciais, dadosIniciais, estoqueInicial, eventosAcademicosIniciais, ORIENTADORES } from "./mock";
 import type { Repositorio, ResultadoReserva } from "./repositorio";
 
 interface Banco {
@@ -17,6 +29,8 @@ interface Banco {
   estoque?: ItemEstoque[];
   /** Idem para os anexos. */
   anexos?: Anexo[];
+  /** Idem para o calendário acadêmico. */
+  calendario?: EventoAcademico[];
 }
 
 const CHAVE_BANCO = "mapa-baias:banco:v1";
@@ -179,6 +193,71 @@ export class MockRepositorio implements Repositorio {
     this.banco.estoque = validos;
     this.salvar();
     return validos;
+  }
+
+  async avisarEstoque(nomeItem: string) {
+    await esperar(this.latenciaMs / 2);
+    const autor = this.autor();
+    const alvo = nomeItem.trim().toLowerCase();
+    if (!alvo) throw new ErroRegra("dados-invalidos", "Informe o item.");
+    const atuais = [...(this.banco.estoque ?? estoqueInicial())];
+    const idx = atuais.findIndex((it) => it.item.toLowerCase() === alvo);
+    if (idx < 0) throw new ErroRegra("sem-datas", "Item não encontrado na lista da sala.");
+    const primeiroNome = autor.nome.trim().split(/\s+/)[0] || autor.nome;
+    atuais[idx] = { ...atuais[idx], avisoFalta: `Sinalizado por ${primeiroNome}` };
+    this.banco.estoque = atuais;
+    this.salvar();
+    return [...atuais];
+  }
+
+  private listaCalendario(): EventoAcademico[] {
+    return [...(this.banco.calendario ?? eventosAcademicosIniciais())].sort((a, b) => a.data.localeCompare(b.data));
+  }
+
+  async eventosAcademicos() {
+    await esperar(this.latenciaMs / 2);
+    this.autor();
+    return this.listaCalendario();
+  }
+
+  async salvarEventoAcademico(bruto: DadosEventoAcademico) {
+    await esperar(this.latenciaMs / 2);
+    if (!this.autor().admin) throw new ErroRegra("sem-permissao", "Só administradores gerenciam o calendário acadêmico.");
+    const dados = validarEventoAcademico(bruto);
+    const atual = [...this.listaCalendario()];
+    const atualizadoEm = new Date().toISOString();
+
+    if (bruto.id) {
+      const i = atual.findIndex((e) => e.id === bruto.id);
+      if (i < 0) throw new ErroRegra("sem-datas", "Atividade não encontrada.");
+      const salvo: EventoAcademico = { id: bruto.id, ...dados, atualizadoEm };
+      atual[i] = salvo;
+      this.banco.calendario = atual;
+      this.salvar();
+      return salvo;
+    }
+
+    if (atual.length >= MAX_EVENTOS_ACADEMICOS) {
+      throw new ErroRegra("dados-invalidos", `No máximo ${MAX_EVENTOS_ACADEMICOS} atividades no calendário.`);
+    }
+    const salvo: EventoAcademico = {
+      id: `cal_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      ...dados,
+      atualizadoEm,
+    };
+    this.banco.calendario = [...atual, salvo];
+    this.salvar();
+    return salvo;
+  }
+
+  async apagarEventoAcademico(id: string) {
+    await esperar(this.latenciaMs / 2);
+    if (!this.autor().admin) throw new ErroRegra("sem-permissao", "Só administradores gerenciam o calendário acadêmico.");
+    const atual = this.listaCalendario();
+    if (!atual.some((e) => e.id === id)) throw new ErroRegra("sem-datas", "Atividade não encontrada.");
+    this.banco.calendario = atual.filter((e) => e.id !== id);
+    this.salvar();
+    return this.listaCalendario();
   }
 
   private listaAnexos(): Anexo[] {

@@ -50,11 +50,11 @@ export function MuralAvisos({ usuario, aoGerenciar }: { usuario: Usuario; aoGere
       onMouseLeave={() => setPausado(false)}
       onFocus={() => setPausado(true)}
       onBlur={() => setPausado(false)}
-      className="relative overflow-hidden rounded-3xl border border-destaque/25 bg-destaque-suave/50 p-4 sm:p-5"
+      className="relative overflow-hidden rounded-2xl border border-destaque/25 bg-destaque-suave/50 p-3 sm:rounded-3xl sm:p-5"
     >
-      <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-2xl bg-destaque text-white">
-          <IconeMegafone className="size-4.5" />
+      <div className="flex items-start gap-2.5 sm:gap-3">
+        <span className="grid size-7 shrink-0 place-items-center rounded-xl bg-destaque text-white sm:size-9 sm:rounded-2xl">
+          <IconeMegafone className="size-3.5 sm:size-4.5" />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
@@ -89,8 +89,8 @@ export function MuralAvisos({ usuario, aoGerenciar }: { usuario: Usuario; aoGere
               onDragEnd={(_, info) => Math.abs(info.offset.x) > 50 && ir(info.offset.x < 0 ? 1 : -1)}
               aria-live="polite"
             >
-              <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed">{aviso.texto}</p>
-              <p className="mt-1.5 text-xs text-suave">
+              <p className="mt-1 whitespace-pre-line text-[13px] leading-snug sm:text-[15px] sm:leading-relaxed">{aviso.texto}</p>
+              <p className="mt-1 text-[11px] text-suave sm:mt-1.5 sm:text-xs">
                 {aviso.autor && `${aviso.autor} · `}
                 {quando(aviso.criadoEm)}
               </p>
