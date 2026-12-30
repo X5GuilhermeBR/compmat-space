@@ -3,15 +3,16 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { NUMERO_SALA, SEMESTRE } from "../config/app";
 import { NUMEROS_BAIAS, PLANTA, TOTAL_BAIAS } from "../config/planta";
 import { ehDiaLetivo, feriadoEm, type Momento } from "../domain/calendario";
-import { diaSemana, formatarData, formatarDataExtenso, somarDias } from "../domain/datas";
+import { diaSemana, formatarData, formatarDataCurta, formatarDataExtenso, somarDias } from "../domain/datas";
 import { descreverAgua, ehAgua } from "../domain/estoque";
-import { baiaDoDiscente, datasFuturas, descreverRegra, descreverTurnos, ocupacaoEm } from "../domain/reservas";
+import { baiaDoDiscente, datasDaReserva, datasFuturas, descreverRegra, descreverTurnos, ocupacaoEm } from "../domain/reservas";
 import { TURNOS, TURNO_INFO, type DataISO, type ItemEstoque, type Reserva, type Turno, type Usuario } from "../domain/tipos";
 import { linksDaReserva } from "../lib/agenda";
-import { useAgora, useAvisos, useEstoque, useOcupacao, useTodosUsuarios } from "../lib/consultas";
+import { useAgora, useAvisos, useCancelar, useEstoque, useOcupacao, useTodosUsuarios } from "../lib/consultas";
 import { BuscaPessoas } from "../components/BuscaPessoas";
 import { BarraNavegacaoMobile, Cabecalho, type SecaoApp } from "../components/Cabecalho";
 import { CarrosselBaias } from "../components/CarrosselBaias";
+import { ClimaSala } from "../components/ClimaSala";
 import { DialogoSala, type AbaDialogoSala } from "../components/DialogoSala";
 import { GerenciarUsuarios } from "../components/GerenciarUsuarios";
 import { MinhasReservas } from "../components/MinhasReservas";
@@ -21,9 +22,10 @@ import { AvisoSituacao, NavegacaoTempo } from "../components/NavegacaoTempo";
 import { PainelBaia } from "../components/PainelBaia";
 import { IconeItem, IconePix, situacaoEstoque } from "../components/PainelSala";
 import { Planta, type EstadoBaia } from "../components/Planta";
-import { Botao, BotaoAgenda, cx, Dialogo, IconeMais, Segmentado, Spinner, useTelaEstreita } from "../components/ui";
+import { Botao, BotaoAgenda, cx, Dialogo, IconeMais, Segmentado, Spinner, useTelaEstreita, useToast } from "../components/ui";
 
 const DocumentosLazy = lazy(() => import("./Documentos").then((m) => ({ default: m.Documentos })));
+const CalendarioAcademicoLazy = lazy(() => import("./CalendarioAcademico").then((m) => ({ default: m.CalendarioAcademico })));
 
 interface Selecao {
   data: DataISO;
@@ -40,7 +42,8 @@ function lerUrl(): Selecao | null {
 
 function lerSecaoUrl(): { secao: SecaoApp; docId: string | null } {
   const p = new URLSearchParams(window.location.search);
-  const secao: SecaoApp = p.get("secao") === "anexos" ? "anexos" : "mapa";
+  const bruto = p.get("secao");
+  const secao: SecaoApp = bruto === "anexos" ? "anexos" : bruto === "calendario" ? "calendario" : "mapa";
   return { secao, docId: secao === "anexos" ? p.get("doc") : null };
 }
 
@@ -57,6 +60,9 @@ function montarQueryString(selecao: Selecao | null, secao: SecaoApp, docId: stri
     p.set("secao", "anexos");
     if (docId) p.set("doc", docId);
     else p.delete("doc");
+  } else if (secao === "calendario") {
+    p.set("secao", "calendario");
+    p.delete("doc");
   } else {
     p.delete("secao");
     p.delete("doc");
@@ -118,6 +124,8 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
 
   const avisos = useAvisos();
   const estoque = useEstoque();
+  const cancelarReservaDia = useCancelar();
+  const toast = useToast();
   const todosUsuarios = useTodosUsuarios(usuario.admin);
   const pendentesAdmin = (todosUsuarios.data ?? []).filter((u) => !u.habilitado).length;
   const telaEstreita = useTelaEstreita();
@@ -216,6 +224,34 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
     [minhaReserva, hoje],
   );
 
+  // "Não vou hoje" (1 clique): encontra reservas ativas do discente para hoje (ou para a data futura selecionada).
+  const liberacaoRapida = useMemo(() => {
+    const doUsuario = reservas.filter((r) => r.emailDiscente === usuario.email && r.status === "ativa");
+    const emHoje = doUsuario.filter((r) => datasDaReserva(r, SEMESTRE).includes(hoje));
+    if (emHoje.length > 0) return { data: hoje, ehHoje: true, alvos: emHoje };
+    if (atual.data > hoje) {
+      const naData = doUsuario.filter((r) => datasDaReserva(r, SEMESTRE).includes(atual.data));
+      if (naData.length > 0) return { data: atual.data, ehHoje: false, alvos: naData };
+    }
+    return null;
+  }, [reservas, usuario.email, hoje, atual.data]);
+
+  const liberarVagaRapido = async () => {
+    if (!liberacaoRapida) return;
+    try {
+      await Promise.all(
+        liberacaoRapida.alvos.map((r) => cancelarReservaDia.mutateAsync({ id: r.id, datas: [liberacaoRapida.data] })),
+      );
+      toast(
+        liberacaoRapida.ehHoje
+          ? "Vaga liberada hoje! Obrigado por avisar os colegas."
+          : `Vaga liberada em ${formatarDataCurta(liberacaoRapida.data)}!`,
+      );
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Não foi possível liberar o dia.", "erro");
+    }
+  };
+
   const planta = (
     <Planta
       estados={estados}
@@ -273,6 +309,31 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
               />
             </Suspense>
           </motion.div>
+        ) : secao === "calendario" ? (
+          <motion.div
+            key="calendario"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <Suspense
+              fallback={
+                <div className="grid min-h-[50dvh] place-items-center text-suave">
+                  <Spinner />
+                </div>
+              }
+            >
+              <CalendarioAcademicoLazy
+                usuario={usuario}
+                aoVoltar={() => setSecao("mapa")}
+                aoIrParaDataNoMapa={(d) => {
+                  setSelecao({ data: d, turno: atual.turno });
+                  setSecao("mapa");
+                }}
+              />
+            </Suspense>
+          </motion.div>
         ) : (
           <motion.main
             key="mapa"
@@ -280,7 +341,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="mx-auto max-w-[86rem] space-y-3 px-4 pt-3 sm:px-6"
+            className="mx-auto max-w-7xl space-y-2.5 px-3 pt-2.5 sm:space-y-4 sm:px-6 sm:pt-4"
           >
           {usuario.admin && pendentesAdmin > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-doutorado/35 bg-doutorado-suave/60 px-4 py-2.5 text-sm">
@@ -298,10 +359,11 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
           <FaixaDestaquesSala
             itensEstoque={estoque.data ?? []}
             aoAbrirSala={setAbaSala}
+            aoAbrirCalendario={() => setSecao("calendario")}
             aoAbrirAnexos={() => setSecao("anexos")}
           />
 
-          <section className="rounded-3xl border border-borda bg-surface p-4 shadow-cartao sm:p-5">
+          <section className="rounded-2xl border border-borda bg-surface p-3 shadow-cartao sm:rounded-3xl sm:p-5">
             <NavegacaoTempo
               data={atual.data}
               turno={atual.turno}
@@ -311,8 +373,8 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
             />
           </section>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.h1
                   key={`${atual.data}-${atual.turno}`}
@@ -320,11 +382,12 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.18 }}
-                  className="text-lg font-semibold tracking-tight first-letter:uppercase"
+                  className="text-[15px] font-semibold tracking-tight first-letter:uppercase sm:text-lg"
                 >
                   {formatarDataExtenso(atual.data)} · {TURNO_INFO[atual.turno].rotulo}
                 </motion.h1>
               </AnimatePresence>
+              <ClimaSala data={atual.data} />
             </div>
             <AnimatePresence>
               {!seguindoAgora && (
@@ -340,8 +403,8 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
 
           <AvisoSituacao texto={seguindoAgora ? textoSituacao(momento) : null} />
 
-          <div className="grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-            <section className="relative overflow-hidden rounded-3xl border border-borda bg-surface p-3 shadow-cartao sm:p-5">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_310px] lg:items-start">
+            <section className="relative min-w-0 overflow-hidden rounded-2xl border border-borda bg-surface p-3 shadow-cartao sm:rounded-3xl sm:p-5">
               <StatusOcupacaoMapa
                 ocupadas={ocupadas}
                 livres={TOTAL_BAIAS - ocupadas}
@@ -419,20 +482,33 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
               </div>
             </section>
 
-            <aside className="grid content-start items-start gap-3.5 md:grid-cols-[260px_minmax(0,1fr)] lg:flex lg:flex-col lg:items-stretch">
+            <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start items-start gap-3 sm:gap-3.5 md:grid-cols-[260px_minmax(0,1fr)] lg:flex lg:flex-col lg:items-stretch">
               {minhaReserva ? (
-                <motion.section layout className="flex shrink-0 flex-col justify-between rounded-3xl border border-destaque/30 bg-destaque-suave/50 p-4 sm:p-5">
+                <motion.section layout className="flex shrink-0 flex-col justify-between rounded-2xl border border-destaque/30 bg-destaque-suave/50 p-3.5 sm:rounded-3xl sm:p-5">
                   <div>
-                    <div className="text-xs font-medium uppercase tracking-wide text-destaque">Sua mesa</div>
+                    <div className="text-[11px] font-medium uppercase tracking-wide text-destaque sm:text-xs">Sua mesa</div>
                     <div className="mt-1 flex items-center gap-3">
-                      <span className="text-4xl font-semibold tracking-tight">{minhaReserva.baia}</span>
-                      <div className="min-w-0 text-sm">
+                      <span className="text-2xl font-semibold tracking-tight sm:text-4xl">{minhaReserva.baia}</span>
+                      <div className="min-w-0 text-xs sm:text-sm">
                         <div className="font-medium">{descreverTurnos(minhaReserva.turnos)}</div>
-                        <div className="truncate text-xs text-suave">{descreverRegra(minhaReserva.regra)}</div>
+                        <div className="truncate text-[11px] text-suave sm:text-xs">{descreverRegra(minhaReserva.regra)}</div>
                       </div>
                     </div>
                   </div>
                   <div className="mt-4 space-y-2">
+                    {liberacaoRapida && (
+                      <Botao
+                        tamanho="sm"
+                        variante="perigo"
+                        carregando={cancelarReservaDia.isPending}
+                        onClick={liberarVagaRapido}
+                        className="w-full"
+                      >
+                        {liberacaoRapida.ehHoje
+                          ? "Não vou hoje · Liberar só hoje"
+                          : `Liberar só em ${formatarDataCurta(liberacaoRapida.data)}`}
+                      </Botao>
+                    )}
                     <Botao tamanho="sm" className="w-full" onClick={() => setMinhasAbertas(true)}>
                       Ver minhas reservas
                     </Botao>
@@ -442,7 +518,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
                   </div>
                 </motion.section>
               ) : (
-                <section className="flex shrink-0 flex-col items-center justify-center rounded-3xl border border-dashed border-borda-forte bg-surface/60 p-4 text-center sm:p-5">
+                <section className="flex shrink-0 flex-col items-center justify-center rounded-2xl border border-dashed border-borda-forte bg-surface/60 p-3.5 text-center sm:rounded-3xl sm:p-5">
                   <p className="text-sm font-medium">Você ainda não tem mesa</p>
                   <p className="mt-1 text-xs text-suave">Toque numa mesa livre ou use o botão abaixo.</p>
                   <Botao variante="primario" tamanho="sm" className="mt-3" onClick={() => abrirReserva({ turno: atual.turno })}>
@@ -557,18 +633,23 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
 function FaixaDestaquesSala({
   itensEstoque,
   aoAbrirSala,
+  aoAbrirCalendario,
   aoAbrirAnexos,
 }: {
   itensEstoque: ItemEstoque[];
   aoAbrirSala: (aba: AbaDialogoSala) => void;
+  aoAbrirCalendario: () => void;
   aoAbrirAnexos: () => void;
 }) {
+  const classeChip =
+    "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition sm:px-3 sm:py-1.5 sm:text-xs";
+
   return (
-    <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
+    <div className="-mx-3 flex items-center gap-1.5 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:gap-2 sm:px-0 [&::-webkit-scrollbar]:hidden">
       <button
         type="button"
         onClick={() => aoAbrirSala("pix")}
-        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-mestrado/35 bg-mestrado-suave/65 px-3 py-1.5 text-xs font-semibold text-mestrado transition hover:bg-mestrado-suave"
+        className={cx(classeChip, "border-mestrado/35 bg-mestrado-suave/65 font-semibold text-mestrado hover:bg-mestrado-suave")}
       >
         <IconePix className="size-3.5" />
         Contribuir com Pix
@@ -587,7 +668,7 @@ function FaixaDestaquesSala({
             type="button"
             onClick={() => aoAbrirSala("estoque")}
             className={cx(
-              "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition",
+              classeChip,
               alerta
                 ? "border-perigo/35 bg-perigo-suave/70 text-perigo hover:brightness-95"
                 : "border-borda bg-surface text-texto hover:bg-surface-2",
@@ -602,8 +683,16 @@ function FaixaDestaquesSala({
 
       <button
         type="button"
+        onClick={aoAbrirCalendario}
+        className={cx(classeChip, "border-destaque/30 bg-destaque-suave/50 font-semibold text-destaque hover:bg-destaque-suave")}
+      >
+        <span>Calendário acadêmico</span>
+      </button>
+
+      <button
+        type="button"
         onClick={() => aoAbrirSala("regras")}
-        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-borda bg-surface px-3 py-1.5 text-xs font-medium text-suave transition hover:bg-surface-2 hover:text-texto"
+        className={cx(classeChip, "border-borda bg-surface text-suave hover:bg-surface-2 hover:text-texto")}
       >
         <span>{NUMERO_SALA} · Regras</span>
       </button>
@@ -611,7 +700,7 @@ function FaixaDestaquesSala({
       <button
         type="button"
         onClick={aoAbrirAnexos}
-        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-borda bg-surface px-3 py-1.5 text-xs font-medium text-suave transition hover:bg-surface-2 hover:text-texto md:hidden"
+        className={cx(classeChip, "border-borda bg-surface text-suave hover:bg-surface-2 hover:text-texto md:hidden")}
       >
         <span>Regulamento (PDF)</span>
       </button>
@@ -649,7 +738,7 @@ function StatusOcupacaoMapa({
     <div
       role="status"
       aria-label="Status de ocupação da sala"
-      className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-borda px-1 pb-3 text-xs"
+      className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-borda px-1 pb-2.5 text-[11px] sm:mb-3 sm:gap-x-4 sm:pb-3 sm:text-xs"
     >
       {semExpediente ? (
         <span className="inline-flex items-center gap-2 font-medium text-suave">
@@ -657,15 +746,15 @@ function StatusOcupacaoMapa({
           Sem expediente · {semExpediente}
         </span>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-0.5 text-sm font-semibold tabular-nums text-texto">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <span className="mr-0.5 text-xs font-semibold tabular-nums text-texto sm:text-sm">
             {ocupadas} <span className="font-normal text-suave">de {TOTAL_BAIAS} mesas ocupadas</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-livre-borda/60 bg-livre-suave px-2.5 py-0.5 font-semibold tabular-nums text-livre">
+          <span className="inline-flex items-center gap-1 rounded-full border border-livre-borda/60 bg-livre-suave px-2 py-0.5 font-semibold tabular-nums text-livre sm:gap-1.5 sm:px-2.5">
             <span className="size-1.5 rounded-full bg-livre" aria-hidden />
             {livres} {livres === 1 ? "livre" : "livres"}
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-ocupado-borda/60 bg-ocupado-suave px-2.5 py-0.5 font-semibold tabular-nums text-ocupado">
+          <span className="inline-flex items-center gap-1 rounded-full border border-ocupado-borda/60 bg-ocupado-suave px-2 py-0.5 font-semibold tabular-nums text-ocupado sm:gap-1.5 sm:px-2.5">
             <span className="size-1.5 rounded-full bg-ocupado" aria-hidden />
             {ocupadas} {ocupadas === 1 ? "ocupada" : "ocupadas"}
           </span>
@@ -678,8 +767,8 @@ function StatusOcupacaoMapa({
       )}
 
       {!semExpediente && (
-        <div className="ml-auto flex items-center gap-2.5">
-          <div className="h-2 w-24 overflow-hidden rounded-full bg-livre-suave sm:w-32" aria-hidden>
+        <div className="ml-auto flex items-center gap-2">
+          <div className="h-1.5 w-16 overflow-hidden rounded-full bg-livre-suave sm:h-2 sm:w-32" aria-hidden>
             <motion.div
               className="h-full rounded-full bg-ocupado-borda"
               initial={false}

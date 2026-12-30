@@ -104,11 +104,49 @@ export interface ItemEstoque {
   /** null quando a célula está vazia ou não é um número. */
   quantidade: number | null;
   observacao?: string;
+  /** Preenchido quando um discente clica em "Avisar que acabou"; limpo quando o admin salva novas quantidades. */
+  avisoFalta?: string;
 }
 
 /** O mural mostra no máximo 3 avisos, de até 280 caracteres. */
 export const MAX_AVISOS = 3;
 export const MAX_TEXTO_AVISO = 280;
+
+/** Categorias pedagógicas do Calendário Acadêmico. */
+export const TIPOS_EVENTO_ACADEMICO = ["prova", "entrega", "defesa", "prazo", "evento"] as const;
+export type TipoEventoAcademico = (typeof TIPOS_EVENTO_ACADEMICO)[number];
+
+export const TIPO_EVENTO_ROTULO: Record<TipoEventoAcademico, string> = {
+  prova: "Prova / Avaliação",
+  entrega: "Entrega de Trabalho",
+  defesa: "Qualificação & Defesa",
+  prazo: "Prazo Acadêmico",
+  evento: "Seminário & Aula",
+};
+
+/** Marco pedagógico do semestre (prova, entrega de trabalho, qualificação/defesa, prazo ou seminário). */
+export interface EventoAcademico {
+  id: string;
+  titulo: string;
+  tipo: TipoEventoAcademico;
+  data: DataISO;
+  dataFim?: DataISO;
+  disciplina?: string;
+  descricao?: string;
+  horario?: string;
+  atualizadoEm?: string;
+}
+
+export interface DadosEventoAcademico {
+  id?: string;
+  titulo: string;
+  tipo: TipoEventoAcademico;
+  data: DataISO;
+  dataFim?: DataISO;
+  disciplina?: string;
+  descricao?: string;
+  horario?: string;
+}
 
 /** Anexo exibido em Menu do perfil → Anexos (PDF local, URL direta ou Google Drive). */
 export interface Anexo {

@@ -1,5 +1,5 @@
 import type { PedidoReserva } from "../domain/regras";
-import type { Anexo, Aviso, DadosAnexo, DataISO, ItemEstoque, Reserva, Usuario } from "../domain/tipos";
+import type { Anexo, Aviso, DadosAnexo, DadosEventoAcademico, DataISO, EventoAcademico, ItemEstoque, Reserva, Usuario } from "../domain/tipos";
 
 export interface ResultadoReserva {
   reserva: Reserva;
@@ -33,6 +33,14 @@ export interface Repositorio {
   estoque(): Promise<ItemEstoque[]>;
   /** Troca a lista inteira e devolve como ficou. Só admin. */
   salvarEstoque(itens: ItemEstoque[]): Promise<ItemEstoque[]>;
+  /** Sinaliza rapidamente que um item (ex.: água ou café) acabou na sala. Qualquer usuário habilitado. */
+  avisarEstoque(item: string): Promise<ItemEstoque[]>;
+  /** Marcos pedagógicos do semestre (provas, entregas, qualificações/defesas, prazos e seminários). */
+  eventosAcademicos(): Promise<EventoAcademico[]>;
+  /** Cria ou edita um item do calendário acadêmico. Só admin. */
+  salvarEventoAcademico(evento: DadosEventoAcademico): Promise<EventoAcademico>;
+  /** Remove um item do calendário acadêmico e devolve os restantes. Só admin. */
+  apagarEventoAcademico(id: string): Promise<EventoAcademico[]>;
   /** Anexos (PDFs e links) guardados na aba `anexos` da planilha. */
   anexos(): Promise<Anexo[]>;
   /** Cria (sem `id`) ou edita (com `id`) um anexo. Só admin. */

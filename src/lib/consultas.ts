@@ -5,7 +5,7 @@ import { repositorio } from "../data";
 import { EVENTO_SESSAO_EXPIRADA } from "../data/repositorio";
 import { momentoPadrao, type Momento } from "../domain/calendario";
 import type { PedidoReserva } from "../domain/regras";
-import type { Anexo, DadosAnexo, DataISO, ItemEstoque, Usuario } from "../domain/tipos";
+import type { Anexo, DadosAnexo, DadosEventoAcademico, DataISO, EventoAcademico, ItemEstoque, Usuario } from "../domain/tipos";
 import { agora } from "./relogio";
 
 export const CHAVES = {
@@ -17,6 +17,7 @@ export const CHAVES = {
   avisos: ["avisos"] as const,
   estoque: ["estoque"] as const,
   anexos: ["anexos"] as const,
+  calendario: ["calendario"] as const,
 };
 
 export function useSessao() {
@@ -100,6 +101,42 @@ export function useSalvarEstoque() {
   return useMutation({
     mutationFn: (itens: ItemEstoque[]) => repositorio.salvarEstoque(itens),
     onSuccess: (itens) => cliente.setQueryData(CHAVES.estoque, itens),
+  });
+}
+
+export function useAvisarEstoque() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (item: string) => repositorio.avisarEstoque(item),
+    onSuccess: (itens) => cliente.setQueryData(CHAVES.estoque, itens),
+  });
+}
+
+export function useEventosAcademicos() {
+  return useQuery({ queryKey: CHAVES.calendario, queryFn: () => repositorio.eventosAcademicos(), staleTime: Infinity });
+}
+
+export function useSalvarEventoAcademico() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (evento: DadosEventoAcademico) => repositorio.salvarEventoAcademico(evento),
+    onSuccess: (salvo) => {
+      cliente.setQueryData<EventoAcademico[]>(CHAVES.calendario, (lista = []) => {
+        const i = lista.findIndex((e) => e.id === salvo.id);
+        const nova = i >= 0 ? lista.map((e) => (e.id === salvo.id ? salvo : e)) : [...lista, salvo];
+        return [...nova].sort((a, b) => a.data.localeCompare(b.data));
+      });
+    },
+    onSettled: () => cliente.invalidateQueries({ queryKey: CHAVES.calendario }),
+  });
+}
+
+export function useApagarEventoAcademico() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => repositorio.apagarEventoAcademico(id),
+    onSuccess: (restantes) => cliente.setQueryData(CHAVES.calendario, restantes),
+    onSettled: () => cliente.invalidateQueries({ queryKey: CHAVES.calendario }),
   });
 }
 

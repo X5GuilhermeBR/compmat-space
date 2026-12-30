@@ -146,7 +146,7 @@ const pedido = (extra: Record<string, unknown> = {}) => ({
 describe("apps-script/Code.gs", () => {
   it("setup creates the sheets with headers, config and holidays", () => {
     const { abas } = montar();
-    expect([...abas.keys()]).toEqual(["usuarios", "reservas", "config", "feriados", "orientadores", "avisos", "estoque", "anexos"]);
+    expect([...abas.keys()]).toEqual(["usuarios", "reservas", "config", "feriados", "orientadores", "avisos", "estoque", "anexos", "calendario"]);
     expect(abas.get("usuarios")!.linhas[0]).toContain("foto");
     expect(abas.get("reservas")!.linhas[0]).toContain("excecoes");
     expect(abas.get("config")!.objetos().find((c) => c.chave === "dominios")?.valor).toBe("gmail.com");
@@ -635,6 +635,48 @@ describe("apps-script/Code.gs", () => {
     it("reports a missing reservation", () => {
       const { chamar, usuario } = montar();
       expect(chamar("cancelar", usuario("ana.souza@gmail.com", "Ana"), { id: "r_nada" }).erro.codigo).toBe("sem-datas");
+    });
+  });
+
+  describe("avisarEstoque e calendario", () => {
+    it("lets any enabled student flag an out-of-stock item and clears it when admin saves stock", () => {
+      const { chamar, usuario } = montar();
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      const admin = usuario("coordenacao.ppg@gmail.com", "Coordenação", { admin: true });
+
+      chamar("salvarEstoque", admin, { itens: [{ item: "Galões de água", quantidade: 2 }] });
+      const sinalizado = chamar("avisarEstoque", ana, { item: "Galões de água" });
+      expect(sinalizado.ok).toBe(true);
+      expect(sinalizado.dados[0]).toMatchObject({ item: "Galões de água", quantidade: 2, avisoFalta: "Sinalizado por Ana" });
+
+      const atualizado = chamar("salvarEstoque", admin, { itens: [{ item: "Galões de água", quantidade: 5 }] });
+      expect(atualizado.dados[0].avisoFalta).toBeUndefined();
+    });
+
+    it("lists seeded academic events and lets admins create and delete events", () => {
+      const { chamar, usuario } = montar();
+      const ana = usuario("ana.souza@gmail.com", "Ana Souza");
+      const admin = usuario("coordenacao.ppg@gmail.com", "Coordenação", { admin: true });
+
+      const inicial = chamar("calendario", ana);
+      expect(inicial.ok).toBe(true);
+      expect(inicial.dados.length).toBeGreaterThanOrEqual(4);
+
+      expect(
+        chamar("salvarEventoCalendario", ana, {
+          evento: { titulo: "Prova Extra", tipo: "prova", data: "2027-05-10" },
+        }).erro.codigo,
+      ).toBe("sem-permissao");
+
+      const criado = chamar("salvarEventoCalendario", admin, {
+        evento: { titulo: "Prova Extra", tipo: "prova", data: "2027-05-10", disciplina: "Otimização" },
+      });
+      expect(criado.ok).toBe(true);
+      expect(criado.dados).toMatchObject({ titulo: "Prova Extra", tipo: "prova", data: "2027-05-10", disciplina: "Otimização" });
+
+      const aposApagar = chamar("apagarEventoCalendario", admin, { id: criado.dados.id });
+      expect(aposApagar.ok).toBe(true);
+      expect(aposApagar.dados.some((e: { id: string }) => e.id === criado.dados.id)).toBe(false);
     });
   });
 });

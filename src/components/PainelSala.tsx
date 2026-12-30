@@ -4,7 +4,7 @@ import qrPix from "../assets/pix-qrcode.png";
 import { PIX_COPIA_E_COLA } from "../config/app";
 import { descreverAgua, ehAgua, emEstoque, MAX_ITENS_ESTOQUE, MAX_NOME_ITEM, MAX_OBS_ITEM, MAX_QUANTIDADE, validarEstoque } from "../domain/estoque";
 import type { ItemEstoque, Usuario } from "../domain/tipos";
-import { useEstoque, useSalvarEstoque } from "../lib/consultas";
+import { useAvisarEstoque, useEstoque, useSalvarEstoque } from "../lib/consultas";
 import { Botao, cx, IconeCheck, IconeMais, IconeMenos, IconeSeta, IconeX, useToast } from "./ui";
 
 /** Pix da sala. O QR code é um arquivo fixo: para trocar, substitua src/assets/pix-qrcode.png. */
@@ -18,10 +18,11 @@ const PAGINAS = [
 
 export type AbaPainelSala = (typeof PAGINAS)[number]["id"];
 
-/** "Acabou" sem nada; "Acabando" quando sobra só um (na água, quando só resta o galão em uso). */
-export function situacaoEstoque(item: ItemEstoque): "Acabou" | "Acabando" | null {
-  if (item.quantidade === null) return null;
+/** "Acabou" sem nada; "Em falta" quando sinalizado por um discente; "Acabando" quando sobra só um. */
+export function situacaoEstoque(item: ItemEstoque): "Acabou" | "Acabando" | "Em falta" | null {
   if (item.quantidade === 0) return "Acabou";
+  if (item.avisoFalta) return "Em falta";
+  if (item.quantidade === null) return null;
   if (ehAgua(item.item) ? emEstoque(item) === 0 : item.quantidade === 1) return "Acabando";
   return null;
 }
@@ -193,7 +194,7 @@ export function ConteudoEstoque({
       )}
       <ul className="space-y-2.5">
         {itens.map((it) => (
-          <LinhaEstoque key={it.item} item={it} />
+          <LinhaEstoque key={it.item} item={it} admin={admin} />
         ))}
       </ul>
       {algumEmFalta && aoIrParaPix && (
@@ -206,31 +207,62 @@ export function ConteudoEstoque({
           Item acabando? Contribua via Pix para repor
         </button>
       )}
-      <p className="mt-3 text-xs text-suave">{admin ? "Toque no lápis para atualizar as quantidades." : "Quantidades atualizadas pela coordenação. Viu que acabou? Avise no grupo."}</p>
+      <p className="mt-3 text-xs text-suave">
+        {admin ? "Toque no lápis para atualizar as quantidades (isso limpa avisos de falta)." : "Viu que acabou na sala? Toque em \"Avisar que acabou\" para sinalizar à coordenação."}
+      </p>
     </div>
   );
 }
 
-function LinhaEstoque({ item }: { item: ItemEstoque }) {
+function LinhaEstoque({ item, admin }: { item: ItemEstoque; admin: boolean }) {
   const { quantidade: q } = item;
   const alerta = situacaoEstoque(item);
   const detalhe = ehAgua(item.item) ? descreverAgua(q) : null;
+  const avisar = useAvisarEstoque();
+  const toast = useToast();
+
+  const sinalizarFalta = async () => {
+    try {
+      await avisar.mutateAsync(item.item);
+      toast(`Falta de ${item.item.toLowerCase()} sinalizada para a coordenação!`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Não foi possível registrar o aviso.", "erro");
+    }
+  };
+
   return (
-    <li className="flex items-center gap-3 rounded-2xl bg-surface-2/70 p-3">
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface text-destaque shadow-cartao">
-        <IconeItem nome={item.item} className="size-5" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="text-sm font-medium">{item.item}</span>
-          {alerta && <span className="rounded-full bg-perigo-suave px-2 py-0.5 text-[11px] font-medium text-perigo">{alerta}</span>}
+    <li className="rounded-2xl bg-surface-2/70 p-3">
+      <div className="flex items-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface text-destaque shadow-cartao">
+          <IconeItem nome={item.item} className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="text-sm font-medium">{item.item}</span>
+            {alerta && <span className="rounded-full bg-perigo-suave px-2 py-0.5 text-[11px] font-medium text-perigo">{alerta}</span>}
+          </div>
+          {detalhe && <div className="text-xs text-texto/80">{detalhe}</div>}
+          {item.observacao && <div className="truncate text-xs text-suave">{item.observacao}</div>}
+          {item.avisoFalta && <div className="mt-0.5 text-[11px] font-medium text-perigo">{item.avisoFalta}</div>}
         </div>
-        {detalhe && <div className="text-xs text-texto/80">{detalhe}</div>}
-        {item.observacao && <div className="truncate text-xs text-suave">{item.observacao}</div>}
+        <span className={cx("text-2xl font-semibold tabular-nums tracking-tight", (q === 0 || item.avisoFalta) && "text-perigo")} aria-label={q === null ? "sem contagem" : `${q}`}>
+          {q ?? "–"}
+        </span>
       </div>
-      <span className={cx("text-2xl font-semibold tabular-nums tracking-tight", q === 0 && "text-perigo")} aria-label={q === null ? "sem contagem" : `${q}`}>
-        {q ?? "–"}
-      </span>
+      {!admin && q !== 0 && !item.avisoFalta && (
+        <div className="mt-2 flex justify-end border-t border-borda/70 pt-2">
+          <button
+            type="button"
+            disabled={avisar.isPending}
+            onClick={sinalizarFalta}
+            aria-label={`Avisar que ${item.item} acabou`}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-perigo/30 bg-surface px-2.5 py-1 text-[11px] font-medium text-perigo transition hover:bg-perigo-suave disabled:opacity-50"
+          >
+            <span className="size-1.5 rounded-full bg-perigo" aria-hidden />
+            Avisar que acabou
+          </button>
+        </div>
+      )}
     </li>
   );
 }

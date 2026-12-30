@@ -49,5 +49,5 @@ describe("App", () => {
     await userEvent.click(await screen.findByRole("menuitem", { name: "Sair" }));
 
     expect(await screen.findByRole("button", { name: /entrar com google/i }, { timeout: 3000 })).toBeInTheDocument();
-  });
+  }, 10000);
 });

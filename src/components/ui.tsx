@@ -103,8 +103,8 @@ export function Botao({
       {...props}
       disabled={disabled || carregando}
       className={cx(
-        "inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl font-medium transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
-        tamanho === "sm" ? "h-8 px-3 text-[13px]" : "h-10 px-4 text-sm",
+        "inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-xl font-medium transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 sm:gap-2",
+        tamanho === "sm" ? "h-8 px-2.5 text-xs sm:px-3 sm:text-[13px]" : "h-9 px-3.5 text-[13px] sm:h-10 sm:px-4 sm:text-sm",
         VARIANTES[variante],
         className,
       )}
@@ -248,23 +248,23 @@ export function Dialogo({
               !folha && !direita && cx("max-h-[90dvh] w-full rounded-3xl border border-borda", largura),
             )}
           >
-            {folha && <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-borda-forte" />}
-            <div className="flex items-start justify-between gap-4 px-6 pb-3 pt-5">
+            {folha && <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-borda-forte" />}
+            <div className="flex items-start justify-between gap-3 px-4 pb-2.5 pt-4 sm:gap-4 sm:px-6 sm:pb-3 sm:pt-5">
               <div className="min-w-0">
-                <h2 id={idTitulo} className="text-lg font-semibold tracking-tight">{titulo}</h2>
-                {subtitulo && <div className="mt-0.5 text-sm text-suave">{subtitulo}</div>}
+                <h2 id={idTitulo} className="text-base font-semibold tracking-tight sm:text-lg">{titulo}</h2>
+                {subtitulo && <div className="mt-0.5 text-xs text-suave sm:text-sm">{subtitulo}</div>}
               </div>
               <button
                 type="button"
                 onClick={aoFechar}
                 aria-label="Fechar"
-                className="-mr-2 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-suave transition hover:bg-surface-2 hover:text-texto"
+                className="-mr-1.5 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-suave transition hover:bg-surface-2 hover:text-texto sm:-mr-2 sm:size-9"
               >
                 <IconeX />
               </button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">{children}</div>
-            {rodape && <div className="border-t border-borda px-6 py-4">{rodape}</div>}
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-6 sm:pb-6">{children}</div>
+            {rodape && <div className="border-t border-borda px-4 py-3 sm:px-6 sm:py-4">{rodape}</div>}
           </motion.div>
         </div>
       )}
@@ -398,12 +398,12 @@ export function Segmentado<T extends string>({
             aria-checked={ativo}
             onClick={() => aoMudar(o.valor)}
             className={cx(
-              "relative z-10 cursor-pointer rounded-xl px-3 py-2 text-sm font-medium outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-destaque/45",
+              "relative z-10 cursor-pointer rounded-xl px-2 py-1.5 text-xs font-medium outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-destaque/45 sm:px-3 sm:py-2 sm:text-sm",
               ativo ? "text-texto" : "text-suave hover:text-texto",
             )}
           >
-            <span className="block leading-tight">{o.rotulo}</span>
-            {o.detalhe && <span className="block text-[11px] font-normal leading-tight text-suave">{o.detalhe}</span>}
+            <span className="block truncate leading-tight">{o.rotulo}</span>
+            {o.detalhe && <span className="block truncate text-[10px] font-normal leading-tight text-suave sm:text-[11px]">{o.detalhe}</span>}
           </button>
         );
       })}
@@ -460,7 +460,7 @@ export function Campo({ rotulo, dica, erro, children, opcional }: { rotulo: stri
 }
 
 export const classeInput =
-  "h-11 w-full rounded-xl border border-borda bg-surface px-3.5 text-sm outline-none transition placeholder:text-suave/70 focus:border-destaque focus:ring-4 focus:ring-destaque/15";
+  "h-10 sm:h-11 w-full rounded-xl border border-borda bg-surface px-3 sm:px-3.5 text-base sm:text-sm outline-none transition placeholder:text-suave/70 focus:border-destaque focus:ring-4 focus:ring-destaque/15";
 
 /** Foto da conta Google quando houver (e carregar); senão, as iniciais na cor do nível. */
 export function Avatar({

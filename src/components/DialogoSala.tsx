@@ -59,7 +59,7 @@ export function DialogoSala({
         {/* Mantém as abas sobrepostas na mesma grade para o modal não pular de altura ao clicar. */}
         <div className="grid items-start">
           <PainelAba ativa={abaInterna === "pix"}>
-            <ConteudoPix tamanhoQr="size-48" />
+            <ConteudoPix tamanhoQr="size-36 sm:size-48" />
           </PainelAba>
 
           <PainelAba ativa={abaInterna === "estoque"}>

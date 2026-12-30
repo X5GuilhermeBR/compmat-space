@@ -1,5 +1,6 @@
 import { DOCUMENTOS } from "../config/documentos";
-import type { Anexo, Aviso, ItemEstoque, Nivel, Regra, Reserva, Turno, Usuario } from "../domain/tipos";
+import { EVENTOS_ACADEMICOS_INICIAIS } from "../domain/calendarioAcademico";
+import type { Anexo, Aviso, EventoAcademico, ItemEstoque, Nivel, Regra, Reserva, Turno, Usuario } from "../domain/tipos";
 
 /** Pessoas e reservas fictícias de 2027/1 para a demonstração. */
 
@@ -82,7 +83,14 @@ const SEM_RESERVA: Usuario[] = [
   { email: "pedro.henrique@gmail.com", nome: "Pedro Henrique", habilitado: true, admin: false },
 ];
 
-export function dadosIniciais(): { usuarios: Usuario[]; reservas: Reserva[]; avisos: Aviso[]; estoque: ItemEstoque[]; anexos: Anexo[] } {
+export function dadosIniciais(): {
+  usuarios: Usuario[];
+  reservas: Reserva[];
+  avisos: Aviso[];
+  estoque: ItemEstoque[];
+  anexos: Anexo[];
+  calendario: EventoAcademico[];
+} {
   const criadoEm = "2027-02-20T12:00:00.000Z";
   const reservas: Reserva[] = SEMENTES.map((s, i) => ({
     id: `r_demo_${String(i + 1).padStart(2, "0")}`,
@@ -110,7 +118,19 @@ export function dadosIniciais(): { usuarios: Usuario[]; reservas: Reserva[]; avi
     },
     { id: "a_demo_2", texto: "A sala 6145 fica fechada para limpeza na sexta, 19/03, das 8h às 10h.", autor: "Secretaria do PPG", criadoEm: "2027-02-21T12:00:00.000Z" },
   ];
-  return { usuarios: [...ADMINS_DEMO, ...discentes, ...SEM_RESERVA, ...PENDENTES_DEMO], reservas, avisos, estoque: estoqueInicial(), anexos: anexosIniciais() };
+  return {
+    usuarios: [...ADMINS_DEMO, ...discentes, ...SEM_RESERVA, ...PENDENTES_DEMO],
+    reservas,
+    avisos,
+    estoque: estoqueInicial(),
+    anexos: anexosIniciais(),
+    calendario: eventosAcademicosIniciais(),
+  };
+}
+
+/** Marcos pedagógicos iniciais de 2027/1. */
+export function eventosAcademicosIniciais(): EventoAcademico[] {
+  return EVENTOS_ACADEMICOS_INICIAIS.map((e) => ({ ...e, atualizadoEm: "2027-02-20T12:00:00.000Z" }));
 }
 
 /** Mesma linha com que a aba `anexos` nasce na planilha. */

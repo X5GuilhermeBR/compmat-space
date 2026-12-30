@@ -10,7 +10,7 @@ import type { AbaDialogoSala } from "./DialogoSala";
 import { IconePix, situacaoEstoque } from "./PainelSala";
 import { Avatar, Botao, cx, IconeMais, Logo, useTema, type Tema } from "./ui";
 
-export type SecaoApp = "mapa" | "anexos";
+export type SecaoApp = "mapa" | "calendario" | "anexos";
 
 export function Cabecalho({
   usuario,
@@ -38,24 +38,24 @@ export function Cabecalho({
 
   return (
     <header className="sticky top-0 z-30 border-b border-borda bg-bg/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-[86rem] items-center gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-3 sm:h-16 sm:gap-3 sm:px-6">
         <button
           type="button"
           onClick={() => aoMudarSecao("mapa")}
-          className="flex min-w-0 cursor-pointer items-center gap-3 rounded-xl text-left transition hover:opacity-85"
+          className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl text-left transition hover:opacity-85 sm:gap-3"
         >
-          <Logo className="h-6" />
+          <Logo className="h-5 sm:h-6" />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="truncate text-[15px] font-semibold leading-tight tracking-tight">{NOME_SALA}</span>
+              <span className="truncate text-sm font-semibold leading-tight tracking-tight sm:text-[15px]">{NOME_SALA}</span>
               <span
                 title="Versão de testes: ainda não é a versão oficial"
-                className="shrink-0 rounded-md border border-[#F7A21B]/40 bg-[#F7A21B]/15 px-1.5 py-px text-[10px] font-bold leading-4 tracking-wider text-[var(--beta-texto)]"
+                className="shrink-0 rounded-md border border-[#F7A21B]/40 bg-[#F7A21B]/15 px-1.5 py-px text-[9px] font-bold leading-3.5 tracking-wider text-[var(--beta-texto)] sm:text-[10px] sm:leading-4"
               >
                 BETA
               </span>
             </div>
-            <div className="mt-0.5 truncate text-xs text-suave">
+            <div className="mt-0.5 truncate text-[11px] text-suave sm:text-xs">
               {NUMERO_SALA} · {SEMESTRE.rotulo}
             </div>
           </div>
@@ -64,6 +64,9 @@ export function Cabecalho({
         <nav aria-label="Navegação principal" className="ml-2 hidden items-center gap-1 rounded-2xl border border-borda bg-surface p-1 md:flex">
           <BotaoNav ativo={secao === "mapa"} onClick={() => aoMudarSecao("mapa")}>
             Mapa
+          </BotaoNav>
+          <BotaoNav ativo={secao === "calendario"} onClick={() => aoMudarSecao("calendario")}>
+            Calendário
           </BotaoNav>
           <BotaoNav ativo={secao === "anexos"} onClick={() => aoMudarSecao("anexos")}>
             Anexos
@@ -79,7 +82,7 @@ export function Cabecalho({
           </button>
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           <div className="hidden md:block">
             <Botao variante="fantasma" onClick={aoMinhas}>
               Minhas reservas
@@ -90,13 +93,34 @@ export function Cabecalho({
               )}
             </Botao>
           </div>
-          <Botao variante="primario" onClick={aoReservar} aria-label="Reservar mesa">
+          <button
+            type="button"
+            onClick={() => aoMudarSecao(secao === "calendario" ? "mapa" : "calendario")}
+            aria-label="Calendário acadêmico"
+            aria-pressed={secao === "calendario"}
+            title="Calendário acadêmico"
+            className={cx(
+              "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl border transition active:scale-95 md:hidden",
+              secao === "calendario"
+                ? "border-destaque/40 bg-destaque-suave text-destaque"
+                : "border-borda bg-surface text-texto hover:bg-surface-2",
+            )}
+          >
+            <IconeCalendarioAcademico className="size-4.5" />
+          </button>
+          <Botao
+            variante="primario"
+            onClick={aoReservar}
+            aria-label="Reservar mesa"
+            className="size-9 px-0 sm:h-10 sm:w-auto sm:px-4"
+          >
             <IconeMais />
             <span className="hidden sm:inline">Reservar mesa</span>
           </Botao>
           <MenuUsuario
             usuario={usuario}
             aoMinhas={aoMinhas}
+            aoCalendario={() => aoMudarSecao("calendario")}
             aoDocumentos={() => aoMudarSecao("anexos")}
             aoAbrirSala={aoAbrirSala}
             aoUsuarios={aoUsuarios}
@@ -153,9 +177,12 @@ export function BarraNavegacaoMobile({
       aria-label="Navegação rápida"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-borda bg-surface/92 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
     >
-      <div className="mx-auto grid max-w-md grid-cols-4 gap-1 py-1.5">
+      <div className="mx-auto grid max-w-md grid-cols-5 gap-0.5 py-1">
         <ItemBarraMobile ativo={secao === "mapa"} rotulo="Mapa" onClick={() => aoMudarSecao("mapa")}>
-          <IconeMapaMobile className="size-4.5" />
+          <IconeMapaMobile className="size-4" />
+        </ItemBarraMobile>
+        <ItemBarraMobile ativo={secao === "calendario"} rotulo="Calendário" onClick={() => aoMudarSecao("calendario")}>
+          <IconeCalendarioAcademico className="size-4" />
         </ItemBarraMobile>
         <ItemBarraMobile
           ativo={false}
@@ -163,7 +190,7 @@ export function BarraNavegacaoMobile({
           destaquePonto={minhaBaia !== null}
           onClick={aoMinhas}
         >
-          <IconeCalendarioMobile className="size-4.5" />
+          <IconeReservaMesaMobile className="size-4" />
         </ItemBarraMobile>
         <ItemBarraMobile
           ativo={false}
@@ -171,10 +198,10 @@ export function BarraNavegacaoMobile({
           alerta={temAlertaEstoque}
           onClick={() => aoAbrirSala("pix")}
         >
-          <IconePix className="size-4.5 text-mestrado" />
+          <IconePix className="size-4 text-mestrado" />
         </ItemBarraMobile>
         <ItemBarraMobile ativo={secao === "anexos"} rotulo="Anexos" onClick={() => aoMudarSecao("anexos")}>
-          <IconeAnexoMobile className="size-4.5" />
+          <IconeAnexoMobile className="size-4" />
         </ItemBarraMobile>
       </div>
     </nav>
@@ -202,7 +229,7 @@ function ItemBarraMobile({
       aria-current={ativo ? "page" : undefined}
       onClick={onClick}
       className={cx(
-        "relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-medium transition active:scale-95",
+        "relative flex min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-medium transition active:scale-95",
         ativo ? "bg-destaque-suave/70 text-destaque" : "text-suave hover:text-texto",
       )}
     >
@@ -219,6 +246,7 @@ function ItemBarraMobile({
 function MenuUsuario({
   usuario,
   aoMinhas,
+  aoCalendario,
   aoDocumentos,
   aoAbrirSala,
   aoUsuarios,
@@ -226,6 +254,7 @@ function MenuUsuario({
 }: {
   usuario: Usuario;
   aoMinhas: () => void;
+  aoCalendario: () => void;
   aoDocumentos: () => void;
   aoAbrirSala: (aba: AbaDialogoSala) => void;
   aoUsuarios: () => void;
@@ -368,6 +397,14 @@ function MenuUsuario({
             <ItemMenu
               onClick={() => {
                 setAberto(false);
+                aoCalendario();
+              }}
+            >
+              Calendário acadêmico
+            </ItemMenu>
+            <ItemMenu
+              onClick={() => {
+                setAberto(false);
                 aoDocumentos();
               }}
             >
@@ -447,11 +484,21 @@ function IconeMapaMobile({ className = "size-4" }: { className?: string }) {
   );
 }
 
-function IconeCalendarioMobile({ className = "size-4" }: { className?: string }) {
+function IconeCalendarioAcademico({ className = "size-4" }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <rect x="3" y="4" width="18" height="17" rx="2.5" />
       <path d="M8 2v4M16 2v4M3 10h18" />
+      <path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01" strokeWidth="2.4" />
+    </svg>
+  );
+}
+
+function IconeReservaMesaMobile({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M6 4h12a2 2 0 0 1 2 2v14l-8-4-8 4V6a2 2 0 0 1 2-2Z" />
+      <path d="m9.5 10.5 1.8 1.8 3.5-3.6" />
     </svg>
   );
 }
