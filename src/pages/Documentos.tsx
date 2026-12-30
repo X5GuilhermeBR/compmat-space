@@ -15,7 +15,7 @@ import {
 } from "../domain/anexos"
 import type { Anexo, Usuario } from "../domain/tipos"
 import { useAnexos, useApagarAnexo, useSalvarAnexo } from "../lib/consultas"
-import { Botao, Campo, classeInput, cx, Dialogo, IconeBusca, IconeMais, IconeSeta, IconeX, Spinner, useTelaEstreita, useToast } from "../components/ui"
+import { Botao, Campo, classeInput, cx, Dialogo, IconeBusca, IconeMais, IconeX, Spinner, useTelaEstreita, useToast } from "../components/ui"
 
 function formatarAtualizacao(valor?: string): string | null {
   if (!valor) return null
@@ -32,7 +32,6 @@ export function Documentos({
   usuario,
   documentoInicialId = null,
   aoSelecionarDocumento,
-  aoVoltar,
 }: {
   usuario: Usuario
   documentoInicialId?: string | null

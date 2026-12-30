@@ -21,7 +21,7 @@ import {
 } from "../domain/tipos"
 import { useAgora, useApagarEventoAcademico, useEventosAcademicos, useSalvarEventoAcademico } from "../lib/consultas"
 import { CalendarioSemestre } from "../components/CalendarioSemestre"
-import { Botao, BotaoAgenda, Campo, classeInput, cx, Dialogo, IconeBusca, IconeMais, IconeSeta, IconeX, Spinner, useToast } from "../components/ui"
+import { Botao, BotaoAgenda, Campo, classeInput, cx, Dialogo, IconeBusca, IconeMais, IconeX, Spinner, useToast } from "../components/ui"
 
 type FiltroTipo = "todos" | TipoEventoAcademico | "feriado"
 
@@ -110,12 +110,8 @@ function linkAgendaEvento(item: ItemLinhaDoTempo): string {
 
 export function CalendarioAcademico({
   usuario,
-  aoVoltar,
-  aoIrParaDataNoMapa,
 }: {
   usuario: Usuario
-  aoVoltar: () => void
-  aoIrParaDataNoMapa: (data: DataISO) => void
 }) {
   const consulta = useEventosAcademicos()
   const momento = useAgora()

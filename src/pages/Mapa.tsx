@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion"
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
-import { NUMERO_SALA, SEMESTRE } from "../config/app"
+import { SEMESTRE } from "../config/app"
 import { NUMEROS_BAIAS, PLANTA, TOTAL_BAIAS } from "../config/planta"
 import { ehDiaLetivo, feriadoEm, type Momento } from "../domain/calendario"
 import { diaSemana, formatarData, formatarDataCurta, formatarDataExtenso, somarDias } from "../domain/datas"
@@ -332,14 +332,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
                     </div>
                   }
                 >
-                  <CalendarioAcademicoLazy
-                    usuario={usuario}
-                    aoVoltar={() => setSecao("mapa")}
-                    aoIrParaDataNoMapa={(d) => {
-                      setSelecao({ data: d, turno: atual.turno })
-                      setSecao("mapa")
-                    }}
-                  />
+                  <CalendarioAcademicoLazy usuario={usuario} />
                 </Suspense>
               </motion.div>
             ) : secao === "convivencia" ? (
@@ -661,8 +654,6 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
 function FaixaDestaquesSala({
   itensEstoque,
   aoAbrirSala,
-  aoAbrirConvivencia,
-  aoAbrirCalendario,
   aoAbrirAnexos,
 }: {
   itensEstoque: ItemEstoque[]
