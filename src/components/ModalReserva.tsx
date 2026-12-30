@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
-import { SEMESTRE } from "../config/app";
+import { NUMERO_SALA, SEMESTRE } from "../config/app";
 import { NUMEROS_BAIAS } from "../config/planta";
 import { formatarDataCurta, diaSemana } from "../domain/datas";
 import { ErroRegra, MENSAGEM_LIMITE, MAX_RESERVAS_ATIVAS, planejarReserva, type PedidoReserva, type PlanoReserva } from "../domain/regras";
@@ -185,12 +185,11 @@ export function ModalReserva({
               Continuar
             </Botao>
           ) : resultado.plano && resultado.plano.ocupadas.length > 0 ? (
-            <div className="flex gap-2">
-              <div className="hidden sm:block">
-                <Botao variante="secundario" onClick={() => ir(1)}>
-                  Escolher outra mesa
-                </Botao>
-              </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Botao variante="secundario" onClick={() => ir(1)}>
+                <span className="sm:hidden">Outra mesa</span>
+                <span className="hidden sm:inline">Escolher outra mesa</span>
+              </Botao>
               <Botao variante="primario" onClick={confirmar} carregando={reservar.isPending}>
                 Reservar só as livres
               </Botao>
@@ -357,7 +356,7 @@ export function ModalReserva({
                   </div>
                 )}
                 {(modo === "periodo" || modo === "semana" || modo === "intervalo") && (
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Campo rotulo="De">
                       <input type="date" className={classeInput} min={primeiroDia} max={SEMESTRE.fim} value={de} onChange={(e) => setDe(e.target.value)} />
                     </Campo>
@@ -404,7 +403,7 @@ export function ModalReserva({
                 )}
               </motion.div>
 
-              <Campo rotulo="Mesa" dica={baiaTravada ? `${email === usuario.email ? "Você já usa" : `${nome || "Essa pessoa"} já usa`} a mesa ${baiaTravada} neste semestre.` : "Os números em vermelho já têm dias ocupados nesses turnos."}>
+              <Campo rotulo="Mesa" dica={baiaTravada ? `${email === usuario.email ? "Você já usa" : `${nome || "Essa pessoa"} já usa`} a mesa ${baiaTravada} neste semestre.` : "Em verde estão as mesas livres; em vermelho, as que já têm dias ocupados nesses turnos."}>
                 <div className="grid grid-cols-7 gap-1.5">
                   {NUMEROS_BAIAS.map((n) => {
                     const ativo = baia === n;
@@ -421,8 +420,11 @@ export function ModalReserva({
                         title={ocupados ? `${ocupados} de ${datas.length} dias ocupados` : "Livre"}
                         className={cx(
                           "relative h-10 cursor-pointer rounded-xl text-sm font-semibold tabular-nums transition disabled:cursor-not-allowed disabled:opacity-25",
-                          ativo ? "bg-destaque text-white shadow-md" : "bg-surface ring-1 ring-borda hover:ring-borda-forte",
-                          !ativo && ocupados > 0 && "text-perigo",
+                          ativo
+                            ? "bg-destaque text-white shadow-md"
+                            : ocupados > 0
+                              ? "bg-ocupado-suave text-ocupado ring-1 ring-ocupado-borda hover:brightness-95"
+                              : "bg-livre-suave text-livre ring-1 ring-livre-borda hover:brightness-95",
                         )}
                       >
                         {n}
@@ -470,6 +472,9 @@ export function ModalReserva({
                       estado={(d) => (resultado.plano!.datas.includes(d) ? "marcado" : resultado.plano!.ocupadas.includes(d) ? "ocupado" : "inativo")}
                     />
                   </div>
+                  <p className="rounded-2xl border border-borda bg-surface-2/50 px-3.5 py-2.5 text-xs leading-relaxed text-suave">
+                    <strong className="font-medium text-texto">{NUMERO_SALA}:</strong> lembre-se de deixar a mesa limpa ao sair, respeitar o horário do turno e usar fones de ouvido.
+                  </p>
                 </>
               )}
               {erroEnvio && <Alerta tipo="erro">{erroEnvio}</Alerta>}

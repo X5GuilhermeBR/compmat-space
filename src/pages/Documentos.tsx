@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   extrairIdGoogleDrive,
   urlDownloadDocumento,
@@ -48,6 +48,15 @@ export function Documentos({
   const [iframeCarregadoChave, setIframeCarregadoChave] = useState<string | null>(null);
   const [editando, setEditando] = useState<Anexo | "novo" | null>(null);
   const [apagando, setApagando] = useState<Anexo | null>(null);
+  const autoSelecionou = useRef(false);
+
+  // Quando só há 1 anexo cadastrado (ex.: Deliberação UERJ), abre direto no desktop para poupar um clique.
+  useEffect(() => {
+    if (autoSelecionou.current || documentoInicialId || telaEstreita || documentos.length !== 1) return;
+    autoSelecionou.current = true;
+    setSelecionadoId(documentos[0].id);
+    aoSelecionarDocumento?.(documentos[0].id);
+  }, [documentos, documentoInicialId, telaEstreita, aoSelecionarDocumento]);
 
   const ativo = useMemo(
     () => (selecionadoId ? documentos.find((d) => d.id === selecionadoId) ?? null : null),

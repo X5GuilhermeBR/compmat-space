@@ -100,7 +100,6 @@ function CartaoBaia({
   aoEscolher: () => void;
 }) {
   const ocupante = estado?.ocupante;
-  const nivel = ocupante?.nivel;
   return (
     <motion.button
       key={chaveAnimacao}
@@ -114,33 +113,41 @@ function CartaoBaia({
       aria-label={`Mesa ${numero}${ocupante ? `, ocupada por ${ocupante.nomeDiscente}` : ", livre"}`}
       className={cx(
         "flex h-28 snap-start flex-col justify-between rounded-2xl p-3 text-left transition active:scale-[0.98]",
-        nivel === "mestrado" && "border-2 border-mestrado bg-mestrado-suave",
-        nivel === "doutorado" && "border-2 border-doutorado bg-doutorado-suave",
-        !nivel && "border border-borda-forte bg-surface",
+        desligado && "border border-borda-forte bg-surface",
+        !desligado && ocupante && "border-[1.5px] border-ocupado-borda bg-ocupado-suave",
+        !desligado && !ocupante && "border-[1.5px] border-livre-borda bg-livre-suave",
         estado?.minha && "outline-2 outline-offset-2 outline-dashed outline-destaque",
         estado?.destacada && "ring-4 ring-destaque/40",
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xl font-semibold tabular-nums tracking-tight">{numero}</span>
+        <span className={cx("text-xl font-semibold tabular-nums tracking-tight", !desligado && (ocupante ? "text-ocupado" : "text-livre"))}>{numero}</span>
         <span className="flex gap-1" aria-hidden>
           {TURNOS.map((t) => (
-            <span key={t} className={cx("size-1.5 rounded-full", estado?.turnosDoDia[t] ? "bg-texto/60" : "bg-borda-forte/60")} />
+            <span
+              key={t}
+              className={cx(
+                "size-1.5 rounded-full",
+                desligado ? "bg-borda-forte/60" : estado?.turnosDoDia[t] ? "bg-ocupado/75" : "bg-livre/55",
+              )}
+            />
           ))}
         </span>
       </div>
       {ocupante ? (
         <div className="flex min-w-0 items-center gap-2">
-          <Avatar nome={ocupante.nomeDiscente} foto={ocupante.fotoDiscente} cor={ocupante.nivel} tamanho="sm" />
+          <Avatar nome={ocupante.nomeDiscente} foto={ocupante.fotoDiscente} cor="ocupado" tamanho="sm" />
           <div className="min-w-0">
-            <div className="truncate text-sm font-medium leading-tight">{ocupante.nomeDiscente.split(/\s+/)[0]}</div>
-            <div className={cx("text-[11px] leading-tight", nivel === "doutorado" ? "text-doutorado" : "text-mestrado")}>{NIVEL_ROTULO[ocupante.nivel]}</div>
+            <div className="truncate text-sm font-medium leading-tight text-texto">{ocupante.nomeDiscente.split(/\s+/)[0]}</div>
+            <div className="text-[11px] leading-tight text-ocupado/90">{NIVEL_ROTULO[ocupante.nivel]}</div>
           </div>
         </div>
       ) : (
         <div>
-          <div className="text-sm font-medium text-suave">Livre</div>
-          <div className="text-[11px] text-destaque">{estado?.minha ? "Sua mesa" : "Toque para reservar"}</div>
+          <div className={cx("text-sm font-medium", desligado ? "text-suave" : "text-livre")}>Livre</div>
+          <div className={cx("text-[11px]", estado?.minha ? "font-medium text-destaque" : desligado ? "text-suave" : "text-livre/85")}>
+            {estado?.minha ? "Sua mesa" : "Toque para reservar"}
+          </div>
         </div>
       )}
     </motion.button>

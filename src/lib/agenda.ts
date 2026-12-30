@@ -1,4 +1,4 @@
-import { LOCAL_SALA, NOME_SALA } from "../config/app";
+import { LOCAL_SALA, NOME_SALA, REGRAS_SALA } from "../config/app";
 import { diaSemana, somarDias } from "../domain/datas";
 import { TURNO_INFO, type DataISO, type DiaSemana, type Turno } from "../domain/tipos";
 
@@ -49,11 +49,7 @@ export function descricaoDoEvento(url: string): string {
     "Se desistir de algum dia, cancele no site o quanto antes para liberar a mesa para outra pessoa.",
     "",
     "Algumas regrinhas:",
-    "• Confira se você tem acesso à sala dos alunos de Mestrado e Doutorado (sala 6145).",
-    "• Este é um ambiente compartilhado: cuide dele como se fosse seu.",
-    "• Ao sair, deixe a mesa limpa e organizada para a próxima pessoa.",
-    "• Respeite o horário do seu turno: tem gente chegando depois de você.",
-    "• Mantenha o silêncio e use fones de ouvido em chamadas e vídeos.",
+    ...REGRAS_SALA.map((r) => `• ${r}`),
     ...(url ? ["", `Ver ou cancelar suas reservas: ${url}`] : []),
   ].join("\n");
 }

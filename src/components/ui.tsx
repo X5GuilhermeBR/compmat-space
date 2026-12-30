@@ -1,6 +1,79 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { createContext, useCallback, useContext, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Component, createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ErrorInfo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+
+export type Tema = "sistema" | "claro" | "escuro";
+const CHAVE_TEMA = "compmat:tema";
+
+export function lerTemaSalvo(): Tema {
+  if (typeof window === "undefined") return "sistema";
+  try {
+    const salvo = window.localStorage.getItem(CHAVE_TEMA);
+    return salvo === "claro" || salvo === "escuro" ? salvo : "sistema";
+  } catch {
+    return "sistema";
+  }
+}
+
+export function aplicarTemaDom(tema: Tema) {
+  if (typeof document === "undefined") return;
+  const raiz = document.documentElement;
+  if (tema === "claro" || tema === "escuro") raiz.dataset.tema = tema;
+  else delete raiz.dataset.tema;
+}
+
+export function useTema() {
+  const [tema, setTemaEstado] = useState<Tema>(lerTemaSalvo);
+
+  useEffect(() => {
+    aplicarTemaDom(tema);
+  }, [tema]);
+
+  const definirTema = useCallback((novo: Tema) => {
+    setTemaEstado(novo);
+    aplicarTemaDom(novo);
+    try {
+      if (novo === "sistema") window.localStorage.removeItem(CHAVE_TEMA);
+      else window.localStorage.setItem(CHAVE_TEMA, novo);
+    } catch {
+      // ignora bloqueio de storage
+    }
+  }, []);
+
+  return { tema, definirTema };
+}
+
+export class ErrorBoundary extends Component<{ children: ReactNode }, { erro: Error | null }> {
+  state: { erro: Error | null } = { erro: null };
+
+  static getDerivedStateFromError(erro: Error) {
+    return { erro };
+  }
+
+  componentDidCatch(erro: Error, info: ErrorInfo) {
+    console.error("Erro inesperado na interface:", erro, info);
+  }
+
+  render() {
+    if (this.state.erro) {
+      return (
+        <main className="grid min-h-dvh place-items-center px-4">
+          <div className="w-full max-w-md rounded-3xl border border-borda bg-surface p-8 text-center shadow-cartao">
+            <Logo className="mx-auto h-9" />
+            <h1 className="mt-5 text-lg font-semibold tracking-tight">Algo deu errado ao exibir a página</h1>
+            <p className="mt-2 text-sm text-suave">{this.state.erro.message || "Ocorreu um erro inesperado."}</p>
+            <div className="mt-6 flex justify-center gap-2">
+              <Botao variante="primario" onClick={() => window.location.reload()}>
+                Recarregar página
+              </Botao>
+            </div>
+          </div>
+        </main>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export function cx(...classes: (string | false | null | undefined)[]) {
   return classes.filter(Boolean).join(" ");
@@ -30,7 +103,7 @@ export function Botao({
       {...props}
       disabled={disabled || carregando}
       className={cx(
-        "inline-flex cursor-pointer select-none items-center justify-center gap-2 rounded-xl font-medium transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
+        "inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl font-medium transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
         tamanho === "sm" ? "h-8 px-3 text-[13px]" : "h-10 px-4 text-sm",
         VARIANTES[variante],
         className,
@@ -88,18 +161,60 @@ export function Dialogo({
   const celular = useEhCelular();
   const folha = celular;
   const direita = !celular && lado === "direita";
+  const idTitulo = useId();
+  const painelRef = useRef<HTMLDivElement>(null);
+  const aoFecharRef = useRef(aoFechar);
+  aoFecharRef.current = aoFechar;
 
   useEffect(() => {
     if (!aberto) return;
-    const tecla = (e: KeyboardEvent) => e.key === "Escape" && aoFechar();
+    const anterior = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const raf = requestAnimationFrame(() => {
+      if (painelRef.current && !painelRef.current.contains(document.activeElement)) {
+        painelRef.current.focus();
+      }
+    });
+
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        aoFecharRef.current();
+        return;
+      }
+      if (e.key === "Tab" && painelRef.current) {
+        const focaveis = Array.from(
+          painelRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (focaveis.length === 0) {
+          e.preventDefault();
+          return;
+        }
+        const primeiro = focaveis[0];
+        const ultimo = focaveis[focaveis.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === primeiro || document.activeElement === painelRef.current) {
+            e.preventDefault();
+            ultimo.focus();
+          }
+        } else if (document.activeElement === ultimo) {
+          e.preventDefault();
+          primeiro.focus();
+        }
+      }
+    };
+
     window.addEventListener("keydown", tecla);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      cancelAnimationFrame(raf);
       window.removeEventListener("keydown", tecla);
       document.body.style.overflow = overflow;
+      anterior?.focus?.();
     };
-  }, [aberto, aoFechar]);
+  }, [aberto]);
 
   const animacao = folha
     ? { initial: { y: "100%" }, animate: { y: 0 }, exit: { y: "100%" } }
@@ -119,13 +234,16 @@ export function Dialogo({
             onClick={aoFechar}
           />
           <motion.div
+            ref={painelRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
+            aria-labelledby={idTitulo}
             {...animacao}
             transition={{ type: "spring", damping: 30, stiffness: 320 }}
             className={cx(
-              "relative flex flex-col bg-surface shadow-2xl",
-              folha && "max-h-[92dvh] w-full rounded-t-3xl",
+              "relative flex flex-col bg-surface shadow-2xl outline-none",
+              folha && "max-h-[92dvh] w-full rounded-t-3xl pb-[env(safe-area-inset-bottom)]",
               direita && "h-full w-full max-w-md border-l border-borda",
               !folha && !direita && cx("max-h-[90dvh] w-full rounded-3xl border border-borda", largura),
             )}
@@ -133,7 +251,7 @@ export function Dialogo({
             {folha && <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-borda-forte" />}
             <div className="flex items-start justify-between gap-4 px-6 pb-3 pt-5">
               <div className="min-w-0">
-                <h2 className="text-lg font-semibold tracking-tight">{titulo}</h2>
+                <h2 id={idTitulo} className="text-lg font-semibold tracking-tight">{titulo}</h2>
                 {subtitulo && <div className="mt-0.5 text-sm text-suave">{subtitulo}</div>}
               </div>
               <button
@@ -172,44 +290,68 @@ const ToastContexto = createContext<(texto: string, tipo?: Toast["tipo"], acoes?
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const remover = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
   const mostrar = useCallback((texto: string, tipo: Toast["tipo"] = "sucesso", acoes?: AcaoToast[]) => {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t, { id, texto, tipo, acoes }]);
-    // com links, o aviso fica mais tempo para dar tempo de tocar
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), acoes?.length ? 10000 : 4200);
   }, []);
   return (
     <ToastContexto.Provider value={mostrar}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4" aria-live="polite">
+      <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[60] flex flex-col items-center gap-2 px-4 md:bottom-4" aria-live="polite">
         <AnimatePresence>
           {toasts.map((t) => (
-            <motion.div
-              key={t.id}
-              layout
-              initial={{ opacity: 0, y: 16, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.96 }}
-              className="pointer-events-auto rounded-2xl border border-borda bg-surface px-4 py-3 text-sm font-medium shadow-cartao"
-            >
-              <div className="flex items-center gap-2.5">
-                <span className={cx("grid size-5 shrink-0 place-items-center rounded-full text-white", t.tipo === "sucesso" ? "bg-mestrado" : "bg-perigo")}>
-                  {t.tipo === "sucesso" ? <IconeCheck className="size-3" /> : "!"}
-                </span>
-                {t.texto}
-              </div>
-              {t.acoes?.length ? (
-                <div className="mt-2.5 flex flex-wrap gap-2 pl-7">
-                  {t.acoes.map((a) => (
-                    <BotaoAgenda key={a.href} rotulo={a.rotulo} href={a.href} className="h-9 text-xs" />
-                  ))}
-                </div>
-              ) : null}
-            </motion.div>
+            <ItemToast key={t.id} toast={t} aoFechar={() => remover(t.id)} />
           ))}
         </AnimatePresence>
       </div>
     </ToastContexto.Provider>
+  );
+}
+
+function ItemToast({ toast: t, aoFechar }: { toast: Toast; aoFechar: () => void }) {
+  const [pausado, setPausado] = useState(false);
+
+  useEffect(() => {
+    if (pausado) return;
+    const timer = setTimeout(aoFechar, t.acoes?.length ? 10000 : 4500);
+    return () => clearTimeout(timer);
+  }, [pausado, aoFechar, t.acoes?.length]);
+
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 16, scale: 0.96 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: 8, scale: 0.96 }}
+      onMouseEnter={() => setPausado(true)}
+      onMouseLeave={() => setPausado(false)}
+      onFocus={() => setPausado(true)}
+      onBlur={() => setPausado(false)}
+      className="pointer-events-auto max-w-md rounded-2xl border border-borda bg-surface px-4 py-3 text-sm font-medium shadow-cartao"
+    >
+      <div className="flex items-center gap-2.5">
+        <span className={cx("grid size-5 shrink-0 place-items-center rounded-full text-white", t.tipo === "sucesso" ? "bg-mestrado" : "bg-perigo")}>
+          {t.tipo === "sucesso" ? <IconeCheck className="size-3" /> : "!"}
+        </span>
+        <span className="flex-1">{t.texto}</span>
+        <button
+          type="button"
+          onClick={aoFechar}
+          aria-label="Fechar aviso"
+          className="-mr-1.5 grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-suave transition hover:bg-surface-2 hover:text-texto"
+        >
+          <IconeX className="size-3" />
+        </button>
+      </div>
+      {t.acoes?.length ? (
+        <div className="mt-2.5 flex flex-wrap gap-2 pl-7">
+          {t.acoes.map((a) => (
+            <BotaoAgenda key={a.href} rotulo={a.rotulo} href={a.href} className="h-9 text-xs" />
+          ))}
+        </div>
+      ) : null}
+    </motion.div>
   );
 }
 
@@ -219,7 +361,7 @@ export function Segmentado<T extends string>({
   opcoes,
   valor,
   aoMudar,
-  id,
+  id: _id,
   className,
 }: {
   opcoes: { valor: T; rotulo: ReactNode; detalhe?: ReactNode }[];
@@ -228,8 +370,24 @@ export function Segmentado<T extends string>({
   id: string;
   className?: string;
 }) {
+  const indiceAtivo = opcoes.findIndex((o) => o.valor === valor);
+
   return (
-    <div role="radiogroup" className={cx("relative grid rounded-2xl bg-surface-2 p-1", className)} style={{ gridTemplateColumns: `repeat(${opcoes.length}, minmax(0, 1fr))` }}>
+    <div
+      role="radiogroup"
+      className={cx("relative grid rounded-2xl bg-surface-2 p-1", className)}
+      style={{ gridTemplateColumns: `repeat(${opcoes.length}, minmax(0, 1fr))` }}
+    >
+      {indiceAtivo >= 0 && (
+        <motion.span
+          aria-hidden
+          initial={false}
+          animate={{ x: `${indiceAtivo * 100}%`, opacity: 1 }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          style={{ width: `calc((100% - 0.5rem) / ${opcoes.length})` }}
+          className="pointer-events-none absolute bottom-1 left-1 top-1 rounded-xl bg-surface shadow-sm ring-1 ring-borda"
+        />
+      )}
       {opcoes.map((o) => {
         const ativo = o.valor === valor;
         return (
@@ -239,15 +397,11 @@ export function Segmentado<T extends string>({
             role="radio"
             aria-checked={ativo}
             onClick={() => aoMudar(o.valor)}
-            className={cx("relative z-0 cursor-pointer rounded-xl px-3 py-2 text-sm font-medium transition-colors", ativo ? "text-texto" : "text-suave hover:text-texto")}
-          >
-            {ativo && (
-              <motion.span
-                layoutId={`seg-${id}`}
-                className="absolute inset-0 -z-10 rounded-xl bg-surface shadow-sm ring-1 ring-borda"
-                transition={{ type: "spring", stiffness: 420, damping: 34 }}
-              />
+            className={cx(
+              "relative z-10 cursor-pointer rounded-xl px-3 py-2 text-sm font-medium outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-destaque/45",
+              ativo ? "text-texto" : "text-suave hover:text-texto",
             )}
+          >
             <span className="block leading-tight">{o.rotulo}</span>
             {o.detalhe && <span className="block text-[11px] font-normal leading-tight text-suave">{o.detalhe}</span>}
           </button>
@@ -317,7 +471,7 @@ export function Avatar({
 }: {
   nome: string;
   foto?: string;
-  cor?: "destaque" | "mestrado" | "doutorado";
+  cor?: "destaque" | "mestrado" | "doutorado" | "ocupado" | "livre";
   tamanho?: "sm" | "md" | "lg";
 }) {
   const [falhou, setFalhou] = useState(false);
@@ -332,9 +486,17 @@ export function Avatar({
     destaque: "bg-destaque-suave text-destaque",
     mestrado: "bg-mestrado-suave text-mestrado",
     doutorado: "bg-doutorado-suave text-doutorado",
+    ocupado: "bg-surface/80 text-ocupado ring-1 ring-ocupado-borda/60",
+    livre: "bg-livre-suave text-livre",
   };
   const tamanhos = { sm: "size-7 text-[11px]", md: "size-9 text-xs", lg: "size-12 text-sm" };
-  const aneis = { destaque: "ring-destaque/40", mestrado: "ring-mestrado", doutorado: "ring-doutorado" };
+  const aneis = {
+    destaque: "ring-destaque/40",
+    mestrado: "ring-mestrado",
+    doutorado: "ring-doutorado",
+    ocupado: "ring-ocupado-borda",
+    livre: "ring-livre-borda",
+  };
   if (foto && !falhou) {
     return (
       <img
