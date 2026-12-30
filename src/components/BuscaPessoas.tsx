@@ -80,7 +80,7 @@ export function BuscaPessoas({
   }, [busca, reservas, data, hoje, diaLetivo, turnoSelecionado]);
 
   return (
-    <section className="rounded-3xl border border-borda bg-surface p-5 shadow-cartao md:col-span-2 lg:col-span-1">
+    <section className="rounded-3xl border border-borda bg-surface p-4 shadow-cartao sm:p-5">
       <label htmlFor="busca" className="text-xs font-medium uppercase tracking-wide text-suave">
         Encontrar pessoa
       </label>
@@ -203,7 +203,7 @@ function QuemEstaAqui({
   const titulo = data === hoje ? "Quem está aqui hoje" : `Quem vem em ${formatarDataCurta(data)}`;
 
   return (
-    <div className="mt-5 border-t border-borda pt-4">
+    <div className="mt-4 border-t border-borda pt-3.5">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-xs font-medium uppercase tracking-wide text-suave">{titulo}</span>
         {total > 0 && (
@@ -215,7 +215,7 @@ function QuemEstaAqui({
       {total === 0 ? (
         <p className="mt-2 text-sm text-suave">{diaLetivo ? "Ninguém reservou neste dia." : "Sem expediente neste dia."}</p>
       ) : (
-        <div className="mt-2 max-h-80 space-y-3 overflow-y-auto pr-1">
+        <div className="mt-2 max-h-80 space-y-3 overflow-y-auto pr-1 lg:max-h-[31rem]">
           {grupos
             .filter((g) => g.pessoas.length)
             .map((g) => (

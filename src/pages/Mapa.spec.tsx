@@ -44,6 +44,9 @@ describe("Mapa UX e Navegação", () => {
   it("highlights Pix, stock status, and Sala 6145 rules directly from the main view", async () => {
     montar();
 
+    expect(await screen.findByRole("status", { name: /Status de ocupação da sala/i })).toHaveTextContent(/de 21 mesas ocupadas/i);
+    expect(screen.queryByLabelText("Sobre a sala")).not.toBeInTheDocument();
+
     expect(await screen.findByRole("button", { name: /Galões de água:/i })).toHaveTextContent("1 em uso + 2 em estoque");
     expect(screen.getByRole("button", { name: /Pacotes de café:/i })).toHaveTextContent("Acabou");
 
