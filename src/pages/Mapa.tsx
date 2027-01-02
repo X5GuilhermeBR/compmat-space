@@ -23,6 +23,7 @@ import { PainelBaia } from "../components/PainelBaia"
 import { IconeItem, situacaoEstoque } from "../components/PainelSala"
 import { Planta, type EstadoBaia } from "../components/Planta"
 import { Botao, BotaoAgenda, cx, Dialogo, IconeMais, Segmentado, Spinner, useTelaEstreita, useToast } from "../components/ui"
+import { ModalInscricao } from '../components/ModalInscricao'
 
 const DocumentosLazy = lazy(() => import("./Documentos").then((m) => ({ default: m.Documentos })))
 const CalendarioAcademicoLazy = lazy(() => import("./CalendarioAcademico").then((m) => ({ default: m.CalendarioAcademico })))
@@ -123,6 +124,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
   const [usuariosAbertos, setUsuariosAbertos] = useState(false)
   const [muralAberto, setMuralAberto] = useState(false)
   const [abaSala, setAbaSala] = useState<AbaDialogoSala | null>(null)
+  const [inscricaoAberta, setInscricaoAberta] = useState(false)
 
   const avisos = useAvisos()
   const estoque = useEstoque()
@@ -282,6 +284,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
         aoAbrirSala={setAbaSala}
         aoUsuarios={() => setUsuariosAbertos(true)}
         aoMural={() => setMuralAberto(true)}
+
       />
 
       <div className="mx-auto flex w-full max-w-[1440px] flex-1">
@@ -290,6 +293,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
           minhaBaia={minhaBaia}
           aoMudarSecao={setSecao}
           aoMinhas={() => setMinhasAbertas(true)}
+          aoInscricao={() => setInscricaoAberta(true)}
         />
 
         <div className={cx("min-w-0 flex-1", secao === "mapa" ? "md:pb-8" : "md:pb-6")}>
@@ -635,6 +639,11 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
         usuario={usuario}
         reservas={reservas}
         hoje={hoje}
+      />
+      <ModalInscricao
+        aberto={inscricaoAberta}
+        aoFechar={() => setInscricaoAberta(false)}
+        usuario={usuario}
       />
       {usuario.admin && <GerenciarMural aberto={muralAberto} aoFechar={() => setMuralAberto(false)} />}
       {usuario.admin && <GerenciarUsuarios aberto={usuariosAbertos} aoFechar={() => setUsuariosAbertos(false)} usuario={usuario} />}

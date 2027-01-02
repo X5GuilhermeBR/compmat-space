@@ -95,11 +95,13 @@ export function MenuLateral({
   minhaBaia,
   aoMudarSecao,
   aoMinhas,
+  aoInscricao,
 }: {
   secao: SecaoApp
   minhaBaia: number | null
   aoMudarSecao: (s: SecaoApp) => void
   aoMinhas: () => void
+  aoInscricao: () => void
 }) {
   return (
     <aside className="hidden min-h-[calc(100dvh-4rem)] w-56 shrink-0 border-r border-borda bg-surface/50 md:block lg:w-60">
@@ -133,6 +135,9 @@ export function MenuLateral({
           }
         >
           Reservas
+        </ItemLateral>
+        <ItemLateral ativo={false} onClick={aoInscricao} icone={<IconeAnexoMobile className="size-4" />}>
+          Inscrição
         </ItemLateral>
       </nav>
     </aside>
