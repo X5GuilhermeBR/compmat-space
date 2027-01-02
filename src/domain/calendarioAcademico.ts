@@ -1,5 +1,10 @@
 import { ErroRegra } from "./regras";
-import { TIPOS_EVENTO_ACADEMICO, type DadosEventoAcademico, type EventoAcademico, type TipoEventoAcademico } from "./tipos";
+import {
+  TIPOS_EVENTO_ACADEMICO,
+  type DadosEventoAcademico,
+  type EventoAcademico,
+  type TipoEventoAcademico,
+} from "./tipos";
 
 export const MAX_EVENTOS_ACADEMICOS = 100;
 export const MAX_TITULO_EVENTO = 120;
@@ -14,7 +19,8 @@ export const EVENTOS_ACADEMICOS_INICIAIS: EventoAcademico[] = [
     tipo: "evento",
     data: "2027-03-01",
     disciplina: "PPG-CompMat",
-    descricao: "Boas-vindas aos ingressantes, apresentação das linhas de pesquisa, regras da Sala 6145 e estrutura curricular.",
+    descricao:
+      "Boas-vindas aos ingressantes, apresentação das linhas de pesquisa, regras da Sala 6145 e estrutura curricular.",
     horario: "14h – 16h",
   },
   {
@@ -23,7 +29,8 @@ export const EVENTOS_ACADEMICOS_INICIAIS: EventoAcademico[] = [
     tipo: "prazo",
     data: "2027-03-12",
     disciplina: "Secretaria Acadêmica",
-    descricao: "Data-limite para inclusão, substituição ou cancelamento de disciplinas eletivas no semestre 2027/1.",
+    descricao:
+      "Data-limite para inclusão, substituição ou cancelamento de disciplinas eletivas no semestre 2027/1.",
   },
   {
     id: "cal_entrega_lista1",
@@ -41,7 +48,8 @@ export const EVENTOS_ACADEMICOS_INICIAIS: EventoAcademico[] = [
     data: "2027-04-26",
     dataFim: "2027-04-30",
     disciplina: "Disciplinas 2027/1",
-    descricao: "Primeira rodada de provas presenciais das disciplinas obrigatórias e eletivas do programa.",
+    descricao:
+      "Primeira rodada de provas presenciais das disciplinas obrigatórias e eletivas do programa.",
   },
   {
     id: "cal_deposito_qualificacao",
@@ -57,7 +65,8 @@ export const EVENTOS_ACADEMICOS_INICIAIS: EventoAcademico[] = [
     tipo: "entrega",
     data: "2027-05-21",
     disciplina: "Modelagem Matemática e Computacional",
-    descricao: "Entrega do manuscrito em formato de artigo científico e apresentação dos resultados preliminares.",
+    descricao:
+      "Entrega do manuscrito em formato de artigo científico e apresentação dos resultados preliminares.",
     horario: "14h – 18h",
   },
   {
@@ -66,7 +75,8 @@ export const EVENTOS_ACADEMICOS_INICIAIS: EventoAcademico[] = [
     tipo: "evento",
     data: "2027-06-11",
     disciplina: "Seminários Integrados",
-    descricao: "Apresentações curtas sobre o andamento das dissertações e teses e integração entre grupos de pesquisa.",
+    descricao:
+      "Apresentações curtas sobre o andamento das dissertações e teses e integração entre grupos de pesquisa.",
     horario: "09h – 17h",
   },
   {
@@ -75,7 +85,8 @@ export const EVENTOS_ACADEMICOS_INICIAIS: EventoAcademico[] = [
     tipo: "entrega",
     data: "2027-06-28",
     disciplina: "Disciplinas 2027/1",
-    descricao: "Prazo unificado para envio dos projetos práticos, simulações e relatórios finais das disciplinas.",
+    descricao:
+      "Prazo unificado para envio dos projetos práticos, simulações e relatórios finais das disciplinas.",
     horario: "Até 23h59",
   },
   {
@@ -93,7 +104,8 @@ export const EVENTOS_ACADEMICOS_INICIAIS: EventoAcademico[] = [
     tipo: "defesa",
     data: "2027-07-23",
     disciplina: "Coordenação PPG-CompMat",
-    descricao: "Prazo para entrega do relatório de atividades semestrais avaliado pelo orientador e realização das defesas do período.",
+    descricao:
+      "Prazo para entrega do relatório de atividades semestrais avaliado pelo orientador e realização das defesas do período.",
   },
 ];
 
@@ -111,14 +123,32 @@ export function validarEventoAcademico(bruto: DadosEventoAcademico): Omit<DadosE
   const horario = (bruto.horario ?? "").replace(/\s+/g, " ").trim();
 
   if (!titulo) throw new ErroRegra("dados-invalidos", "Informe o título da atividade acadêmica.");
-  if (titulo.length > MAX_TITULO_EVENTO) throw new ErroRegra("dados-invalidos", `O título pode ter no máximo ${MAX_TITULO_EVENTO} caracteres.`);
-  if (!TIPOS_EVENTO_ACADEMICO.includes(tipo)) throw new ErroRegra("dados-invalidos", "Escolha uma categoria pedagógica válida.");
+  if (titulo.length > MAX_TITULO_EVENTO)
+    throw new ErroRegra(
+      "dados-invalidos",
+      `O título pode ter no máximo ${MAX_TITULO_EVENTO} caracteres.`,
+    );
+  if (!TIPOS_EVENTO_ACADEMICO.includes(tipo))
+    throw new ErroRegra("dados-invalidos", "Escolha uma categoria pedagógica válida.");
   if (!ehDataIso(data)) throw new ErroRegra("dados-invalidos", "Informe uma data válida.");
   if (dataFim && !ehDataIso(dataFim)) throw new ErroRegra("dados-invalidos", "A data final é inválida.");
-  if (dataFim && dataFim < data) throw new ErroRegra("dados-invalidos", "A data final não pode ser anterior à data inicial.");
-  if (disciplina.length > MAX_DISCIPLINA_EVENTO) throw new ErroRegra("dados-invalidos", `A disciplina pode ter no máximo ${MAX_DISCIPLINA_EVENTO} caracteres.`);
-  if (descricao.length > MAX_DESCRICAO_EVENTO) throw new ErroRegra("dados-invalidos", `A descrição pode ter no máximo ${MAX_DESCRICAO_EVENTO} caracteres.`);
-  if (horario.length > MAX_HORARIO_EVENTO) throw new ErroRegra("dados-invalidos", `O horário pode ter no máximo ${MAX_HORARIO_EVENTO} caracteres.`);
+  if (dataFim && dataFim < data)
+    throw new ErroRegra("dados-invalidos", "A data final não pode ser anterior à data inicial.");
+  if (disciplina.length > MAX_DISCIPLINA_EVENTO)
+    throw new ErroRegra(
+      "dados-invalidos",
+      `A disciplina pode ter no máximo ${MAX_DISCIPLINA_EVENTO} caracteres.`,
+    );
+  if (descricao.length > MAX_DESCRICAO_EVENTO)
+    throw new ErroRegra(
+      "dados-invalidos",
+      `A descrição pode ter no máximo ${MAX_DESCRICAO_EVENTO} caracteres.`,
+    );
+  if (horario.length > MAX_HORARIO_EVENTO)
+    throw new ErroRegra(
+      "dados-invalidos",
+      `O horário pode ter no máximo ${MAX_HORARIO_EVENTO} caracteres.`,
+    );
 
   return {
     titulo,

@@ -1,6 +1,16 @@
 import { ErroRegra, type CodigoErro, type PedidoReserva } from "../domain/regras";
 import type { Conflito } from "../domain/reservas";
-import type { Anexo, Aviso, DadosAnexo, DadosEventoAcademico, DataISO, EventoAcademico, ItemEstoque, Reserva, Usuario } from "../domain/tipos";
+import type {
+  Anexo,
+  Aviso,
+  DadosAnexo,
+  DadosEventoAcademico,
+  DataISO,
+  EventoAcademico,
+  ItemEstoque,
+  Reserva,
+  Usuario,
+} from "../domain/tipos";
 import type { Repositorio, ResultadoReserva } from "./repositorio";
 
 const CHAVE_TOKEN = "mapa-baias:token-google:v1";
@@ -8,9 +18,21 @@ const CHAVE_TOKEN = "mapa-baias:token-google:v1";
 /** Margem antes do `exp` do token para considerá-lo vencido e pedir um novo login. */
 const MARGEM_EXPIRACAO_MS = 60_000;
 
-const CODIGOS: CodigoErro[] = ["nao-habilitado", "sem-permissao", "discente-inexistente", "dados-invalidos", "sem-datas", "outra-baia", "limite-reservas", "limite-avisos", "conflito"];
+const CODIGOS: CodigoErro[] = [
+  "nao-habilitado",
+  "sem-permissao",
+  "discente-inexistente",
+  "dados-invalidos",
+  "sem-datas",
+  "outra-baia",
+  "limite-reservas",
+  "limite-avisos",
+  "conflito",
+];
 
-type RespostaApi<T> = { ok: true; dados: T } | { ok: false; erro: { codigo: string; mensagem: string; conflitos?: Conflito[] } };
+type RespostaApi<T> =
+  | { ok: true; dados: T }
+  | { ok: false; erro: { codigo: string; mensagem: string; conflitos?: Conflito[] } };
 
 export interface OpcoesAppsScript {
   /** URL do App da Web (termina em /exec). */
@@ -28,7 +50,10 @@ export interface OpcoesAppsScript {
 export function expiracaoDoToken(token: string): number | null {
   try {
     const payload = token.split(".")[1];
-    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(payload.length / 4) * 4, "=");
+    const base64 = payload
+      .replace(/-/g, "+")
+      .replace(/_/g, "/")
+      .padEnd(Math.ceil(payload.length / 4) * 4, "=");
     const { exp } = JSON.parse(atob(base64)) as { exp?: number };
     return typeof exp === "number" ? exp * 1000 : null;
   } catch {
@@ -40,7 +65,11 @@ class TokenRecusado extends Error {}
 
 function memoria(): Pick<Storage, "getItem" | "setItem" | "removeItem"> {
   const m = new Map<string, string>();
-  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
+  return {
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, v),
+    removeItem: (k) => void m.delete(k),
+  };
 }
 
 /**
@@ -54,7 +83,8 @@ export class AppsScriptRepositorio implements Repositorio {
 
   constructor(private readonly opcoes: OpcoesAppsScript) {
     this.fetch = opcoes.fetch ?? ((...args) => globalThis.fetch(...args));
-    this.armazenamento = opcoes.armazenamento ?? (typeof localStorage === "undefined" ? memoria() : localStorage);
+    this.armazenamento =
+      opcoes.armazenamento ?? (typeof localStorage === "undefined" ? memoria() : localStorage);
     this.agora = opcoes.agora ?? Date.now;
   }
 
@@ -106,7 +136,8 @@ export class AppsScriptRepositorio implements Repositorio {
   }
 
   private async enviar<T>(acao: string, token: string, dados: Record<string, unknown> = {}): Promise<T> {
-    if (!this.opcoes.url) throw new Error("O endereço do Apps Script (VITE_APPS_SCRIPT_URL) não foi configurado.");
+    if (!this.opcoes.url)
+      throw new Error("O endereço do Apps Script (VITE_APPS_SCRIPT_URL) não foi configurado.");
 
     let resposta: Response;
     try {
@@ -119,19 +150,25 @@ export class AppsScriptRepositorio implements Repositorio {
     } catch {
       throw new Error("Não foi possível falar com o servidor. Verifique sua conexão.");
     }
-    if (!resposta.ok) throw new Error(`O servidor respondeu com erro (HTTP ${resposta.status}). Tente de novo em instantes.`);
+    if (!resposta.ok)
+      throw new Error(
+        `O servidor respondeu com erro (HTTP ${resposta.status}). Tente de novo em instantes.`,
+      );
 
     let corpo: RespostaApi<T>;
     try {
       corpo = (await resposta.json()) as RespostaApi<T>;
     } catch {
-      throw new Error("Resposta inesperada do servidor. Confira se a URL do Apps Script termina em /exec.");
+      throw new Error(
+        "Resposta inesperada do servidor. Confira se a URL do Apps Script termina em /exec.",
+      );
     }
     if (corpo.ok) return corpo.dados;
 
     const { codigo, mensagem, conflitos } = corpo.erro;
     if (codigo === "nao-autenticado") throw new TokenRecusado(mensagem);
-    if ((CODIGOS as string[]).includes(codigo)) throw new ErroRegra(codigo as CodigoErro, mensagem, conflitos ?? []);
+    if ((CODIGOS as string[]).includes(codigo))
+      throw new ErroRegra(codigo as CodigoErro, mensagem, conflitos ?? []);
     throw new Error(mensagem || "Erro inesperado no servidor.");
   }
 
@@ -152,7 +189,11 @@ export class AppsScriptRepositorio implements Repositorio {
       this.gravarToken(credencial);
       return usuario;
     } catch (e) {
-      if (e instanceof TokenRecusado) throw new ErroRegra("sem-permissao", e.message || "Não foi possível confirmar seu login com o Google.");
+      if (e instanceof TokenRecusado)
+        throw new ErroRegra(
+          "sem-permissao",
+          e.message || "Não foi possível confirmar seu login com o Google.",
+        );
       throw e;
     }
   }

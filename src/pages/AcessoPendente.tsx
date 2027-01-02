@@ -15,7 +15,11 @@ export function AcessoPendente({ usuario }: { usuario: Usuario }) {
   const verificar = async () => {
     setVerificando(true);
     setAindaPendente(false);
-    const atual = await cliente.fetchQuery({ queryKey: CHAVES.sessao, queryFn: () => repositorio.sessaoAtual(), staleTime: 0 });
+    const atual = await cliente.fetchQuery({
+      queryKey: CHAVES.sessao,
+      queryFn: () => repositorio.sessaoAtual(),
+      staleTime: 0,
+    });
     setVerificando(false);
     if (!atual?.habilitado) setAindaPendente(true);
   };
@@ -30,13 +34,19 @@ export function AcessoPendente({ usuario }: { usuario: Usuario }) {
       >
         <Ampulheta />
         <h1 className="mt-6 text-xl font-semibold tracking-tight">Seu acesso ainda não foi liberado</h1>
-        <p className="mt-2 text-sm leading-relaxed text-suave">Fale com a coordenação do programa para liberar a sua conta. Depois disso, é só entrar de novo.</p>
+        <p className="mt-2 text-sm leading-relaxed text-suave">
+          Fale com a coordenação do programa para liberar a sua conta. Depois disso, é só entrar de novo.
+        </p>
         <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-surface-2 px-3 py-1.5 text-sm">
           <span className="size-2 rounded-full bg-doutorado" />
           {usuario.email}
         </div>
         {aindaPendente && (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 text-sm text-suave">
+          <motion.p
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="mt-4 text-sm text-suave"
+          >
             Ainda pendente. Tente de novo mais tarde.
           </motion.p>
         )}
@@ -72,7 +82,15 @@ function Ampulheta() {
       animate={{ rotate: [0, 0, 180, 180] }}
       transition={{ duration: 3, times: [0, 0.6, 0.8, 1], repeat: Infinity, ease: "easeInOut" }}
     >
-      <svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <svg
+        viewBox="0 0 24 24"
+        className="size-8"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9" />
         <path d="M9.5 18.5h5l-2.5-2.5z" fill="currentColor" stroke="none" />
       </svg>

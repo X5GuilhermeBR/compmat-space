@@ -18,7 +18,12 @@ const renderizar = () =>
   );
 
 beforeAll(() => {
-  window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  window.matchMedia ??= ((q: string) => ({
+    matches: false,
+    media: q,
+    addEventListener() {},
+    removeEventListener() {},
+  })) as unknown as typeof window.matchMedia;
 });
 
 beforeEach(async () => {
@@ -36,7 +41,9 @@ describe("App", () => {
     renderizar();
     await userEvent.click(await screen.findByRole("button", { name: /entrar com google/i }));
     await userEvent.click(await screen.findByRole("button", { name: /novo\.discente@gmail\.com/i }));
-    expect(await screen.findByText("Seu acesso ainda não foi liberado", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(
+      await screen.findByText("Seu acesso ainda não foi liberado", {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
   });
 
   it("logs out from Mapa and returns to the login screen", async () => {
@@ -48,6 +55,8 @@ describe("App", () => {
     await userEvent.click(screen.getByRole("button", { name: "Conta" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Sair" }));
 
-    expect(await screen.findByRole("button", { name: /entrar com google/i }, { timeout: 3000 })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: /entrar com google/i }, { timeout: 3000 }),
+    ).toBeInTheDocument();
   }, 10000);
 });

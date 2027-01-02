@@ -2,13 +2,15 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { MAX_AVISOS, MAX_TEXTO_AVISO, type Aviso, type Usuario } from "../domain/tipos";
 import { useApagarAviso, useAvisos, usePublicarAviso } from "../lib/consultas";
-import { Botao, cx, Dialogo, IconeMais, IconeSeta, useToast } from "./ui";
+import { Botao, cx, Dialogo, IconeMais, IconeMegafone, IconeSeta, useToast } from "./ui";
 
 const INTERVALO_MS = 7000;
 
 function quando(iso: string) {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  return Number.isNaN(d.getTime())
+    ? ""
+    : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 }
 
 /** Mural da tela inicial: carrossel com até 3 avisos. Admins veem o botão de gerenciar. */
@@ -70,7 +72,11 @@ export function MuralAvisos({ usuario, aoGerenciar }: { usuario: Usuario; aoGere
                 </>
               )}
               {usuario.admin && (
-                <button type="button" onClick={aoGerenciar} className="ml-1 cursor-pointer rounded-full px-2 py-1 text-xs font-medium text-destaque transition hover:bg-destaque/10">
+                <button
+                  type="button"
+                  onClick={aoGerenciar}
+                  className="ml-1 cursor-pointer rounded-full px-2 py-1 text-xs font-medium text-destaque transition hover:bg-destaque/10"
+                >
                   Gerenciar
                 </button>
               )}
@@ -89,7 +95,9 @@ export function MuralAvisos({ usuario, aoGerenciar }: { usuario: Usuario; aoGere
               onDragEnd={(_, info) => Math.abs(info.offset.x) > 50 && ir(info.offset.x < 0 ? 1 : -1)}
               aria-live="polite"
             >
-              <p className="mt-1 whitespace-pre-line text-[13px] leading-snug sm:text-[15px] sm:leading-relaxed">{aviso.texto}</p>
+              <p className="mt-1 whitespace-pre-line text-[13px] leading-snug sm:text-[15px] sm:leading-relaxed">
+                {aviso.texto}
+              </p>
               <p className="mt-1 text-[11px] text-suave sm:mt-1.5 sm:text-xs">
                 {aviso.autor && `${aviso.autor} · `}
                 {quando(aviso.criadoEm)}
@@ -105,7 +113,10 @@ export function MuralAvisos({ usuario, aoGerenciar }: { usuario: Usuario; aoGere
                   aria-label={`Aviso ${i + 1}`}
                   aria-current={i === indice}
                   onClick={() => setAtual(i)}
-                  className={cx("h-1.5 cursor-pointer rounded-full transition-all", i === indice ? "w-5 bg-destaque" : "w-1.5 bg-destaque/30 hover:bg-destaque/50")}
+                  className={cx(
+                    "h-1.5 cursor-pointer rounded-full transition-all",
+                    i === indice ? "w-5 bg-destaque" : "w-1.5 bg-destaque/30 hover:bg-destaque/50",
+                  )}
                 />
               ))}
             </div>
@@ -149,7 +160,13 @@ export function GerenciarMural({ aberto, aoFechar }: { aberto: boolean; aoFechar
   };
 
   return (
-    <Dialogo aberto={aberto} aoFechar={aoFechar} lado="direita" titulo="Mural de avisos" subtitulo={`Aparece na tela inicial para todos · até ${MAX_AVISOS} avisos`}>
+    <Dialogo
+      aberto={aberto}
+      aoFechar={aoFechar}
+      lado="direita"
+      titulo="Mural de avisos"
+      subtitulo={`Aparece na tela inicial para todos · até ${MAX_AVISOS} avisos`}
+    >
       <div className="space-y-5 pt-2">
         <div>
           <label htmlFor="novo-aviso" className="text-sm font-medium">
@@ -162,12 +179,24 @@ export function GerenciarMural({ aberto, aoFechar }: { aberto: boolean; aoFechar
             value={texto}
             disabled={cheio}
             onChange={(e) => setTexto(e.target.value)}
-            placeholder={cheio ? "O mural está cheio. Apague um aviso para publicar outro." : "Ex.: A sala fica fechada na sexta, das 8h às 10h."}
+            placeholder={
+              cheio
+                ? "O mural está cheio. Apague um aviso para publicar outro."
+                : "Ex.: A sala fica fechada na sexta, das 8h às 10h."
+            }
             className="mt-1.5 w-full resize-none rounded-xl border border-borda bg-surface px-3.5 py-3 text-sm outline-none transition placeholder:text-suave/70 focus:border-destaque focus:ring-4 focus:ring-destaque/15 disabled:opacity-60"
           />
           <div className="mt-2 flex items-center justify-between gap-3">
-            <span className={cx("text-xs tabular-nums", restante < 20 ? "text-perigo" : "text-suave")}>{restante} caracteres</span>
-            <Botao variante="primario" tamanho="sm" disabled={cheio || !texto.trim()} carregando={publicar.isPending} onClick={enviar}>
+            <span className={cx("text-xs tabular-nums", restante < 20 ? "text-perigo" : "text-suave")}>
+              {restante} caracteres
+            </span>
+            <Botao
+              variante="primario"
+              tamanho="sm"
+              disabled={cheio || !texto.trim()}
+              carregando={publicar.isPending}
+              onClick={enviar}
+            >
               <IconeMais className="size-3.5" />
               Publicar
             </Botao>
@@ -176,18 +205,28 @@ export function GerenciarMural({ aberto, aoFechar }: { aberto: boolean; aoFechar
 
         <div>
           <div className="mb-2 flex items-baseline justify-between">
-            <span className="text-xs font-medium uppercase tracking-wide text-suave">No mural agora</span>
+            <span className="text-xs font-medium uppercase tracking-wide text-suave">
+              No mural agora
+            </span>
             <span className="text-xs tabular-nums text-suave">
               {avisos.length}/{MAX_AVISOS}
             </span>
           </div>
           {isLoading ? null : avisos.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-borda-forte p-6 text-center text-sm text-suave">Nenhum aviso publicado.</p>
+            <p className="rounded-2xl border border-dashed border-borda-forte p-6 text-center text-sm text-suave">
+              Nenhum aviso publicado.
+            </p>
           ) : (
             <ul className="space-y-2">
               <AnimatePresence initial={false}>
                 {avisos.map((a) => (
-                  <motion.li key={a.id} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
+                  <motion.li
+                    key={a.id}
+                    layout
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, height: 0 }}
+                  >
                     <CartaoAviso aviso={a} />
                   </motion.li>
                 ))}
@@ -228,7 +267,13 @@ function CartaoAviso({ aviso }: { aviso: Aviso }) {
             <Botao tamanho="sm" variante="fantasma" onClick={() => setConfirmando(false)}>
               Não
             </Botao>
-            <Botao tamanho="sm" variante="perigo" className="bg-perigo text-white" carregando={apagar.isPending} onClick={executar}>
+            <Botao
+              tamanho="sm"
+              variante="perigo"
+              className="bg-perigo text-white"
+              carregando={apagar.isPending}
+              onClick={executar}
+            >
               Apagar
             </Botao>
           </span>
@@ -239,14 +284,5 @@ function CartaoAviso({ aviso }: { aviso: Aviso }) {
         )}
       </div>
     </div>
-  );
-}
-
-export function IconeMegafone({ className = "size-4" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z" />
-      <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
-    </svg>
   );
 }

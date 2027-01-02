@@ -24,7 +24,9 @@ describe("documentos helpers", () => {
     expect(extrairIdGoogleDrive(drive.url)).toBe("1AbC_dEf-123");
     expect(urlVisualizacaoDocumento(drive)).toBe("https://drive.google.com/file/d/1AbC_dEf-123/preview");
     expect(urlExternaDocumento(drive)).toBe("https://drive.google.com/file/d/1AbC_dEf-123/view");
-    expect(urlDownloadDocumento(drive)).toBe("https://drive.google.com/uc?export=download&id=1AbC_dEf-123");
+    expect(urlDownloadDocumento(drive)).toBe(
+      "https://drive.google.com/uc?export=download&id=1AbC_dEf-123",
+    );
   });
 
   it("extracts Google Drive open?id= links", () => {

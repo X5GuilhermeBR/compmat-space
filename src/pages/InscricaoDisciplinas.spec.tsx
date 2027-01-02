@@ -117,22 +117,35 @@ describe("InscricaoDisciplinas + ModalInscricao", () => {
     expect(within(resumo).getByText("1/7")).toBeInTheDocument();
     expect(within(resumo).getByText("Algoritmos")).toBeInTheDocument();
 
-    // Abre o modal de geração do PDF já preenchido com Doutorado, 2026/2 e Algoritmos
-    await userEvent.click(within(resumo).getByRole("button", { name: "Completar dados e gerar PDF" }));
+    // Abre o modal de geração do PDF usando "Prosseguir com a Inscrição"
+    await userEvent.click(within(resumo).getByRole("button", { name: "Prosseguir com a Inscrição" }));
     const dialogo = await screen.findByRole("dialog");
 
+    // O modal mostra apenas as disciplinas já selecionadas (sem seletor para adicionar mais)
     expect(within(dialogo).getByText(/Competência 2026\/2/)).toBeInTheDocument();
     expect(within(dialogo).getByText("Matrícula (DO)")).toBeInTheDocument();
     expect(within(dialogo).getByText("IME04727")).toBeInTheDocument();
+    expect(
+      within(dialogo).queryByRole("combobox", { name: /adicionar disciplina/i }),
+    ).not.toBeInTheDocument();
 
-    await userEvent.type(within(dialogo).getByPlaceholderText("Ex.: 1234567"), "7654321");
-    await userEvent.type(within(dialogo).getByPlaceholderText("(21) 99999-9999"), "21988887777");
+    // Se voltar para a tela anterior, mantém a seleção atual intacta
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Voltar às disciplinas" }));
+    expect(within(resumo).getByText("1/7")).toBeInTheDocument();
+    expect(within(resumo).getByText("Algoritmos")).toBeInTheDocument();
+
+    // Reabre o modal e gera o PDF
+    await userEvent.click(within(resumo).getByRole("button", { name: "Prosseguir com a Inscrição" }));
+    const dialogoReaberto = await screen.findByRole("dialog");
+
+    await userEvent.type(within(dialogoReaberto).getByPlaceholderText("Ex.: 1234567"), "7654321");
+    await userEvent.type(within(dialogoReaberto).getByPlaceholderText("(21) 99999-9999"), "21988887777");
     await userEvent.selectOptions(
-      await within(dialogo).findByRole("combobox", { name: "Selecionar orientador" }),
+      await within(dialogoReaberto).findByRole("combobox", { name: "Selecionar orientador" }),
       "Diana Sasaki",
     );
 
-    await userEvent.click(within(dialogo).getByRole("button", { name: "Gerar Documento" }));
+    await userEvent.click(within(dialogoReaberto).getByRole("button", { name: "Finalizar Inscrição" }));
 
     expect(gerarPdf).toHaveBeenCalledTimes(1);
     expect(gerarPdf).toHaveBeenCalledWith(

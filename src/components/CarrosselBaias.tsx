@@ -29,12 +29,16 @@ export function CarrosselBaias({
 
   const livres = NUMEROS_BAIAS.filter((n) => !estados.get(n)?.ocupante).length;
   const numeros = useMemo(
-    () => [...NUMEROS_BAIAS].sort((a, b) => a - b).filter((n) => filtro === "todas" || !estados.get(n)?.ocupante),
+    () =>
+      [...NUMEROS_BAIAS]
+        .sort((a, b) => a - b)
+        .filter((n) => filtro === "todas" || !estados.get(n)?.ocupante),
     [estados, filtro],
   );
 
   // Ao buscar alguém (ou ao abrir), leva o carrossel até a baia encontrada ou até a sua.
-  const alvo = numeros.find((n) => estados.get(n)?.destacada) ?? numeros.find((n) => estados.get(n)?.minha);
+  const alvo =
+    numeros.find((n) => estados.get(n)?.destacada) ?? numeros.find((n) => estados.get(n)?.minha);
   useEffect(() => {
     if (alvo === undefined) return;
     const el = trilho.current?.querySelector<HTMLElement>(`[data-baia="${alvo}"]`);
@@ -49,7 +53,8 @@ export function CarrosselBaias({
             semExpediente
           ) : (
             <>
-              <span className="font-semibold tabular-nums text-texto">{livres}</span> {livres === 1 ? "mesa livre" : "mesas livres"} · {TURNO_INFO[turno].rotulo.toLowerCase()}
+              <span className="font-semibold tabular-nums text-texto">{livres}</span>{" "}
+              {livres === 1 ? "mesa livre" : "mesas livres"} · {TURNO_INFO[turno].rotulo.toLowerCase()}
             </>
           )}
         </p>
@@ -66,7 +71,9 @@ export function CarrosselBaias({
       </div>
 
       {numeros.length === 0 ? (
-        <p className="mt-3 rounded-2xl bg-surface-2 p-4 text-center text-sm text-suave">Nenhuma mesa livre neste turno.</p>
+        <p className="mt-3 rounded-2xl bg-surface-2 p-4 text-center text-sm text-suave">
+          Nenhuma mesa livre neste turno.
+        </p>
       ) : (
         <div
           ref={trilho}
@@ -75,11 +82,23 @@ export function CarrosselBaias({
           className="-mx-3 mt-2.5 grid snap-x snap-mandatory auto-cols-[minmax(6.4rem,30.5%)] grid-flow-col grid-rows-2 gap-2 overflow-x-auto scroll-px-3 px-3 pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {numeros.map((n, i) => (
-            <CartaoBaia key={n} numero={n} indice={i} estado={estados.get(n)} desligado={!!semExpediente} chaveAnimacao={chaveAnimacao} aoEscolher={() => aoEscolher(n)} />
+            <CartaoBaia
+              key={n}
+              numero={n}
+              indice={i}
+              estado={estados.get(n)}
+              desligado={!!semExpediente}
+              chaveAnimacao={chaveAnimacao}
+              aoEscolher={() => aoEscolher(n)}
+            />
           ))}
         </div>
       )}
-      {numeros.length > 4 && <p className="mt-1 text-center text-[11px] text-suave">Arraste para o lado para ver mais mesas</p>}
+      {numeros.length > 4 && (
+        <p className="mt-1 text-center text-[11px] text-suave">
+          Arraste para o lado para ver mais mesas
+        </p>
+      )}
     </div>
   );
 }
@@ -121,14 +140,25 @@ function CartaoBaia({
       )}
     >
       <div className="flex items-center justify-between gap-1.5">
-        <span className={cx("text-base font-semibold tabular-nums leading-none tracking-tight", !desligado && (ocupante ? "text-ocupado" : "text-livre"))}>{numero}</span>
+        <span
+          className={cx(
+            "text-base font-semibold tabular-nums leading-none tracking-tight",
+            !desligado && (ocupante ? "text-ocupado" : "text-livre"),
+          )}
+        >
+          {numero}
+        </span>
         <span className="flex gap-0.5" aria-hidden>
           {TURNOS.map((t) => (
             <span
               key={t}
               className={cx(
                 "size-1.5 rounded-full",
-                desligado ? "bg-borda-forte/60" : estado?.turnosDoDia[t] ? "bg-ocupado/75" : "bg-livre/55",
+                desligado
+                  ? "bg-borda-forte/60"
+                  : estado?.turnosDoDia[t]
+                    ? "bg-ocupado/75"
+                    : "bg-livre/55",
               )}
             />
           ))}
@@ -138,14 +168,27 @@ function CartaoBaia({
         <div className="flex min-w-0 items-center gap-1.5">
           <Avatar nome={ocupante.nomeDiscente} foto={ocupante.fotoDiscente} cor="ocupado" tamanho="sm" />
           <div className="min-w-0">
-            <div className="truncate text-xs font-medium leading-tight text-texto">{ocupante.nomeDiscente.split(/\s+/)[0]}</div>
-            <div className="truncate text-[10px] leading-tight text-ocupado/90">{NIVEL_ROTULO[ocupante.nivel]}</div>
+            <div className="truncate text-xs font-medium leading-tight text-texto">
+              {ocupante.nomeDiscente.split(/\s+/)[0]}
+            </div>
+            <div className="truncate text-[10px] leading-tight text-ocupado/90">
+              {NIVEL_ROTULO[ocupante.nivel]}
+            </div>
           </div>
         </div>
       ) : (
         <div>
-          <div className={cx("text-xs font-medium leading-tight", desligado ? "text-suave" : "text-livre")}>Livre</div>
-          <div className={cx("truncate text-[10px] leading-tight", estado?.minha ? "font-medium text-destaque" : desligado ? "text-suave" : "text-livre/85")}>
+          <div
+            className={cx("text-xs font-medium leading-tight", desligado ? "text-suave" : "text-livre")}
+          >
+            Livre
+          </div>
+          <div
+            className={cx(
+              "truncate text-[10px] leading-tight",
+              estado?.minha ? "font-medium text-destaque" : desligado ? "text-suave" : "text-livre/85",
+            )}
+          >
             {estado?.minha ? "Sua mesa" : "Reservar"}
           </div>
         </div>

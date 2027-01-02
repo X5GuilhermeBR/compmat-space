@@ -18,9 +18,16 @@ describe("estoque da sala", () => {
   });
 
   it("trims names and refuses empty, repeated or invalid entries", () => {
-    expect(validarEstoque([{ item: " Café ", quantidade: 2, observacao: "  " }])).toEqual([{ item: "Café", quantidade: 2 }]);
+    expect(validarEstoque([{ item: " Café ", quantidade: 2, observacao: "  " }])).toEqual([
+      { item: "Café", quantidade: 2 },
+    ]);
     expect(() => validarEstoque([{ item: " ", quantidade: 1 }])).toThrow("Dê um nome");
     expect(() => validarEstoque([{ item: "Café", quantidade: -1 }])).toThrow("inválida");
-    expect(() => validarEstoque([{ item: "Café", quantidade: 1 }, { item: "CAFÉ", quantidade: 1 }])).toThrow("duas vezes");
+    expect(() =>
+      validarEstoque([
+        { item: "Café", quantidade: 1 },
+        { item: "CAFÉ", quantidade: 1 },
+      ]),
+    ).toThrow("duas vezes");
   });
 });

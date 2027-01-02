@@ -7,7 +7,7 @@ import { cx, IconeSeta, Segmentado } from "./ui";
 
 const MESES = (() => {
   const lista: DataISO[] = [];
-  for (let d = SEMESTRE.inicio.slice(0, 8) + "01"; d <= SEMESTRE.fim; ) {
+  for (let d = SEMESTRE.inicio.slice(0, 8) + "01"; d <= SEMESTRE.fim;) {
     lista.push(d);
     const dt = paraUTC(d);
     d = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
@@ -49,7 +49,9 @@ export function NavegacaoTempo({
           <select
             aria-label="Mês"
             value={mesAtual}
-            onChange={(e) => irParaSemana(e.target.value < SEMESTRE.inicio ? SEMESTRE.inicio : e.target.value)}
+            onChange={(e) =>
+              irParaSemana(e.target.value < SEMESTRE.inicio ? SEMESTRE.inicio : e.target.value)
+            }
             className="cursor-pointer appearance-none rounded-lg bg-transparent py-0.5 pl-1 pr-1 text-base font-semibold outline-none hover:bg-surface-2 sm:py-1 sm:text-[15px]"
           >
             {MESES.map((m) => (
@@ -58,12 +60,25 @@ export function NavegacaoTempo({
               </option>
             ))}
           </select>
-          <svg viewBox="0 0 20 20" className="-ml-1 size-4 text-suave" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+          <svg
+            viewBox="0 0 20 20"
+            className="-ml-1 size-4 text-suave"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            aria-hidden
+          >
             <path d="M6 8l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </div>
         <div className="flex items-center gap-1 sm:gap-1.5">
-          <BotaoSeta direcao="esquerda" desabilitado={!podeVoltar} aoClicar={() => irParaSemana(semanaAnterior < SEMESTRE.inicio ? SEMESTRE.inicio : semanaAnterior)} />
+          <BotaoSeta
+            direcao="esquerda"
+            desabilitado={!podeVoltar}
+            aoClicar={() =>
+              irParaSemana(semanaAnterior < SEMESTRE.inicio ? SEMESTRE.inicio : semanaAnterior)
+            }
+          />
           <div className="grid flex-1 grid-cols-5 gap-1 sm:flex-none sm:gap-1.5">
             {dias.map((d) => {
               const feriado = feriadoEm(SEMESTRE, d);
@@ -85,18 +100,45 @@ export function NavegacaoTempo({
                   )}
                 >
                   {ativo && (
-                    <motion.span layoutId="dia-ativo" className="absolute inset-0 -z-10 rounded-xl bg-destaque shadow-md sm:rounded-2xl" transition={{ type: "spring", stiffness: 420, damping: 34 }} />
+                    <motion.span
+                      layoutId="dia-ativo"
+                      className="absolute inset-0 -z-10 rounded-xl bg-destaque shadow-md sm:rounded-2xl"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    />
                   )}
-                  <span className={cx("text-[10px] font-medium uppercase tracking-wide sm:text-[11px]", ativo ? "text-white/80" : "text-suave")}>
+                  <span
+                    className={cx(
+                      "text-[10px] font-medium uppercase tracking-wide sm:text-[11px]",
+                      ativo ? "text-white/80" : "text-suave",
+                    )}
+                  >
                     {DIA_SEMANA_CURTO[diaSemana(d)]}
                   </span>
-                  <span className={cx("text-sm font-semibold leading-tight sm:text-base", feriado && !ativo && "text-suave line-through decoration-1")}>{Number(d.slice(8))}</span>
-                  {ehHoje && <span className={cx("absolute bottom-1 size-1 rounded-full sm:bottom-1.5", ativo ? "bg-white" : "bg-destaque")} />}
+                  <span
+                    className={cx(
+                      "text-sm font-semibold leading-tight sm:text-base",
+                      feriado && !ativo && "text-suave line-through decoration-1",
+                    )}
+                  >
+                    {Number(d.slice(8))}
+                  </span>
+                  {ehHoje && (
+                    <span
+                      className={cx(
+                        "absolute bottom-1 size-1 rounded-full sm:bottom-1.5",
+                        ativo ? "bg-white" : "bg-destaque",
+                      )}
+                    />
+                  )}
                 </button>
               );
             })}
           </div>
-          <BotaoSeta direcao="direita" desabilitado={!podeAvancar} aoClicar={() => irParaSemana(proximaSemana)} />
+          <BotaoSeta
+            direcao="direita"
+            desabilitado={!podeAvancar}
+            aoClicar={() => irParaSemana(proximaSemana)}
+          />
         </div>
       </div>
 
@@ -105,13 +147,25 @@ export function NavegacaoTempo({
         className="w-full lg:w-[380px]"
         valor={turno}
         aoMudar={aoMudarTurno}
-        opcoes={TURNOS.map((t) => ({ valor: t, rotulo: TURNO_INFO[t].rotulo, detalhe: TURNO_INFO[t].horario }))}
+        opcoes={TURNOS.map((t) => ({
+          valor: t,
+          rotulo: TURNO_INFO[t].rotulo,
+          detalhe: TURNO_INFO[t].horario,
+        }))}
       />
     </div>
   );
 }
 
-function BotaoSeta({ direcao, desabilitado, aoClicar }: { direcao: "esquerda" | "direita"; desabilitado: boolean; aoClicar: () => void }) {
+function BotaoSeta({
+  direcao,
+  desabilitado,
+  aoClicar,
+}: {
+  direcao: "esquerda" | "direita";
+  desabilitado: boolean;
+  aoClicar: () => void;
+}) {
   return (
     <button
       type="button"
@@ -129,9 +183,16 @@ export function AvisoSituacao({ texto }: { texto: string | null }) {
   return (
     <AnimatePresence initial={false}>
       {texto && (
-        <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+        <motion.div
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: "auto" }}
+          exit={{ opacity: 0, height: 0 }}
+          className="overflow-hidden"
+        >
           <div className="flex items-center gap-2 rounded-xl bg-destaque-suave px-3 py-2 text-xs text-texto sm:gap-2.5 sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-sm">
-            <span className="grid size-5 shrink-0 place-items-center rounded-full bg-destaque text-[11px] font-bold text-white">i</span>
+            <span className="grid size-5 shrink-0 place-items-center rounded-full bg-destaque text-[11px] font-bold text-white">
+              i
+            </span>
             {texto}
           </div>
         </motion.div>
@@ -139,4 +200,3 @@ export function AvisoSituacao({ texto }: { texto: string | null }) {
     </AnimatePresence>
   );
 }
-

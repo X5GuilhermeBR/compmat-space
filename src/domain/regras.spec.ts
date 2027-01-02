@@ -1,5 +1,11 @@
 import { SEMESTRE } from "../config/app";
-import { cancelarReserva, ErroRegra, filtrarPrivacidade, planejarReserva, type PedidoReserva } from "./regras";
+import {
+  cancelarReserva,
+  ErroRegra,
+  filtrarPrivacidade,
+  planejarReserva,
+  type PedidoReserva,
+} from "./regras";
 import type { Reserva, Usuario } from "./tipos";
 
 const ana: Usuario = { email: "ana@gmail.com", nome: "Ana", habilitado: true, admin: false };
@@ -50,20 +56,31 @@ const codigoDoErro = (fn: () => unknown) => {
 
 describe("planejarReserva", () => {
   it("plans every date of the rule when the desk is free", () => {
-    expect(planejar(pedido(), ana).datas).toEqual(["2027-03-01", "2027-03-03", "2027-03-08", "2027-03-10"]);
+    expect(planejar(pedido(), ana).datas).toEqual([
+      "2027-03-01",
+      "2027-03-03",
+      "2027-03-08",
+      "2027-03-10",
+    ]);
   });
 
   it("refuses a user that is not enabled", () => {
-    expect(codigoDoErro(() => planejar(pedido({ emailDiscente: pendente.email }), pendente))).toBe("nao-habilitado");
+    expect(codigoDoErro(() => planejar(pedido({ emailDiscente: pendente.email }), pendente))).toBe(
+      "nao-habilitado",
+    );
   });
 
   it("refuses a student booking for someone else", () => {
-    expect(codigoDoErro(() => planejar(pedido({ emailDiscente: bruno.email }), ana))).toBe("sem-permissao");
+    expect(codigoDoErro(() => planejar(pedido({ emailDiscente: bruno.email }), ana))).toBe(
+      "sem-permissao",
+    );
   });
 
   it("lets an admin book for an enabled user but not for a pending one", () => {
     expect(planejar(pedido({ emailDiscente: bruno.email }), admin).datas).toHaveLength(4);
-    expect(codigoDoErro(() => planejar(pedido({ emailDiscente: pendente.email }), admin))).toBe("discente-inexistente");
+    expect(codigoDoErro(() => planejar(pedido({ emailDiscente: pendente.email }), admin))).toBe(
+      "discente-inexistente",
+    );
   });
 
   it("refuses a second desk for the same student", () => {
@@ -79,7 +96,10 @@ describe("planejarReserva", () => {
     expect(codigoDoErro(() => planejar(pedido(), ana, duas))).toBe("limite-reservas");
     expect(() => planejar(pedido(), ana, duas)).toThrow(/2 reservas ativas/);
     // uma delas só tem dias que já passaram: não conta
-    const umaPassada = [duas[0], reservaDe(ana, { id: "r_3", turnos: ["noite"], regra: { modo: "unico", data: "2027-02-26" } })];
+    const umaPassada = [
+      duas[0],
+      reservaDe(ana, { id: "r_3", turnos: ["noite"], regra: { modo: "unico", data: "2027-02-26" } }),
+    ];
     expect(planejar(pedido(), ana, umaPassada).datas).toHaveLength(4);
   });
 
@@ -107,19 +127,37 @@ describe("planejarReserva", () => {
   });
 
   it("refuses when every date is taken", () => {
-    const ocupada = reservaDe(bruno, { regra: { modo: "periodo", inicio: "2027-03-01", fim: "2027-03-31" } });
-    expect(codigoDoErro(() => planejar(pedido({ aceitarParcial: true }), ana, [ocupada]))).toBe("conflito");
+    const ocupada = reservaDe(bruno, {
+      regra: { modo: "periodo", inicio: "2027-03-01", fim: "2027-03-31" },
+    });
+    expect(codigoDoErro(() => planejar(pedido({ aceitarParcial: true }), ana, [ocupada]))).toBe(
+      "conflito",
+    );
   });
 
   it("ignores past dates and refuses a rule with only past dates", () => {
-    const plano = planejarReserva(pedido(), { autor: ana, usuarios, reservas: [], semestre: SEMESTRE, hoje: "2027-03-04" });
+    const plano = planejarReserva(pedido(), {
+      autor: ana,
+      usuarios,
+      reservas: [],
+      semestre: SEMESTRE,
+      hoje: "2027-03-04",
+    });
     expect(plano.datas).toEqual(["2027-03-08", "2027-03-10"]);
     expect(plano.excecoes).toEqual(["2027-03-01", "2027-03-03"]);
 
     const passado = pedido({ regra: { modo: "unico", data: "2027-03-01" } });
-    expect(codigoDoErro(() => planejarReserva(passado, { autor: ana, usuarios, reservas: [], semestre: SEMESTRE, hoje: "2027-03-04" }))).toBe(
-      "sem-datas",
-    );
+    expect(
+      codigoDoErro(() =>
+        planejarReserva(passado, {
+          autor: ana,
+          usuarios,
+          reservas: [],
+          semestre: SEMESTRE,
+          hoje: "2027-03-04",
+        }),
+      ),
+    ).toBe("sem-datas");
   });
 
   it("requires the student name and at least one shift", () => {
@@ -129,7 +167,9 @@ describe("planejarReserva", () => {
 });
 
 describe("cancelarReserva", () => {
-  const semanal = reservaDe(ana, { regra: { modo: "semana", inicio: "2027-03-01", fim: "2027-03-12", diasSemana: [1, 3] } });
+  const semanal = reservaDe(ana, {
+    regra: { modo: "semana", inicio: "2027-03-01", fim: "2027-03-12", diasSemana: [1, 3] },
+  });
 
   it("cancels only the chosen future days", () => {
     const r = cancelarReserva(semanal, ana, SEMESTRE, "2027-03-02", ["2027-03-01", "2027-03-08"]);

@@ -29,7 +29,8 @@ export const REGRAS_SALA = [
 ] as const;
 
 /** Endereço que vai no campo "local" dos eventos do Google Agenda. */
-export const LOCAL_SALA = "Universidade do Estado do Rio de Janeiro, R. São Francisco Xavier, 524 - Maracanã, Rio de Janeiro - RJ, 20550-013, Brasil";
+export const LOCAL_SALA =
+  "Universidade do Estado do Rio de Janeiro, R. São Francisco Xavier, 524 - Maracanã, Rio de Janeiro - RJ, 20550-013, Brasil";
 
 /** Código "Pix Copia e Cola" da sala (pode ser sobrescrito via VITE_PIX_COPIA_E_COLA). */
 export const PIX_COPIA_E_COLA =

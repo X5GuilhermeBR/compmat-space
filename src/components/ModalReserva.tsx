@@ -1,15 +1,54 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NUMERO_SALA, SEMESTRE } from "../config/app";
 import { NUMEROS_BAIAS } from "../config/planta";
 import { formatarDataCurta, diaSemana } from "../domain/datas";
-import { ErroRegra, MENSAGEM_LIMITE, MAX_RESERVAS_ATIVAS, planejarReserva, type PedidoReserva, type PlanoReserva } from "../domain/regras";
-import { baiaDoDiscente, conflitos, datasFuturas, descreverRegra, descreverTurnos, expandirRegra, reservasAtivasDe } from "../domain/reservas";
-import { MODO_ROTULO, NIVEL_ROTULO, TURNOS, TURNO_INFO, type DataISO, type DiaSemana, type ModoRegra, type Nivel, type Regra, type Reserva, type Turno, type Usuario } from "../domain/tipos";
+import {
+  ErroRegra,
+  MENSAGEM_LIMITE,
+  MAX_RESERVAS_ATIVAS,
+  planejarReserva,
+  type PedidoReserva,
+  type PlanoReserva,
+} from "../domain/regras";
+import {
+  baiaDoDiscente,
+  conflitos,
+  datasFuturas,
+  descreverRegra,
+  descreverTurnos,
+  expandirRegra,
+  reservasAtivasDe,
+} from "../domain/reservas";
+import {
+  MODO_ROTULO,
+  NIVEL_ROTULO,
+  TURNOS,
+  TURNO_INFO,
+  type DataISO,
+  type DiaSemana,
+  type ModoRegra,
+  type Nivel,
+  type Regra,
+  type Reserva,
+  type Turno,
+  type Usuario,
+} from "../domain/tipos";
 import { linksDaReserva } from "../lib/agenda";
 import { useOrientadores, useReservar, useUsuariosHabilitados } from "../lib/consultas";
 import { CalendarioSemestre } from "./CalendarioSemestre";
-import { Avatar, Botao, Campo, classeInput, cx, Dialogo, IconeCheck, Segmentado, useToast } from "./ui";
+import {
+  Alerta,
+  Avatar,
+  Botao,
+  Campo,
+  classeInput,
+  cx,
+  Dialogo,
+  IconeCheck,
+  Segmentado,
+  useToast,
+} from "./ui";
 
 export interface InicioReserva {
   baia?: number;
@@ -65,19 +104,29 @@ export function ModalReserva({
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
   const [buscaPessoa, setBuscaPessoa] = useState("");
 
-  const preencherDiscente = (alvo: string, nomeCadastro: string, fotoCadastro?: string) => {
-    const ultima = [...reservas].reverse().find((r) => r.emailDiscente === alvo);
-    setEmail(alvo);
-    setNome(nomeCadastro);
-    setFoto(fotoCadastro);
-    setNivel(ultima?.nivel ?? null);
-    setOrientador(ultima?.orientador ?? "");
-    const travada = baiaDoDiscente(reservas, alvo, SEMESTRE, hoje);
-    if (travada) setBaia(travada);
-  };
+  const abertoAnterior = useRef(false);
+
+  const preencherDiscente = useCallback(
+    (alvo: string, nomeCadastro: string, fotoCadastro?: string) => {
+      const ultima = [...reservas].reverse().find((r) => r.emailDiscente === alvo);
+      setEmail(alvo);
+      setNome(nomeCadastro);
+      setFoto(fotoCadastro);
+      setNivel(ultima?.nivel ?? null);
+      setOrientador(ultima?.orientador ?? "");
+      const travada = baiaDoDiscente(reservas, alvo, SEMESTRE, hoje);
+      if (travada) setBaia(travada);
+    },
+    [reservas, hoje],
+  );
 
   useEffect(() => {
-    if (!aberto) return;
+    if (!aberto) {
+      abertoAnterior.current = false;
+      return;
+    }
+    if (abertoAnterior.current) return;
+    abertoAnterior.current = true;
     setPasso(0);
     setErroEnvio(null);
     setBuscaPessoa("");
@@ -92,8 +141,19 @@ export function ModalReserva({
     setAvulsas(inicio.data && inicio.data >= primeiroDia ? [inicio.data] : []);
     const dia = diaSemana(base);
     setDias(DIAS_UTEIS.includes(dia) ? [dia] : [1, 3]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aberto]);
+  }, [
+    aberto,
+    hoje,
+    inicio.baia,
+    inicio.data,
+    inicio.turno,
+    preencherDiscente,
+    primeiroDia,
+    reservas,
+    usuario.email,
+    usuario.foto,
+    usuario.nome,
+  ]);
 
   const baiaTravada = baiaDoDiscente(reservas, email, SEMESTRE, hoje);
 
@@ -115,30 +175,54 @@ export function ModalReserva({
   const datas = useMemo(() => expandirRegra(regra, SEMESTRE).filter((d) => d >= hoje), [regra, hoje]);
 
   // Com lista fechada, um orientador antigo digitado à mão (fora da lista) não vai junto.
-  const orientadorValido = listaOrientadores.length && !listaOrientadores.includes(orientador) ? undefined : orientador || undefined;
-  const pedido: PedidoReserva | null =
-    baia && nivel ? { emailDiscente: email, nomeDiscente: nome, nivel, orientador: orientadorValido, baia, turnos, regra, aceitarParcial: true } : null;
+  const orientadorValido =
+    listaOrientadores.length && !listaOrientadores.includes(orientador)
+      ? undefined
+      : orientador || undefined;
+  const pedido: PedidoReserva | null = useMemo(
+    () =>
+      baia && nivel
+        ? {
+            emailDiscente: email,
+            nomeDiscente: nome,
+            nivel,
+            orientador: orientadorValido,
+            baia,
+            turnos,
+            regra,
+            aceitarParcial: true,
+          }
+        : null,
+    [baia, email, nivel, nome, orientadorValido, regra, turnos],
+  );
 
   const resultado = useMemo((): { plano?: PlanoReserva; erro?: string } => {
     if (!pedido || passo < 2) return {};
     try {
       const usuarios = usuario.admin ? (habilitados.data ?? []) : [usuario];
-      return { plano: planejarReserva(pedido, { autor: usuario, usuarios, reservas, semestre: SEMESTRE, hoje }) };
+      return {
+        plano: planejarReserva(pedido, { autor: usuario, usuarios, reservas, semestre: SEMESTRE, hoje }),
+      };
     } catch (e) {
       return { erro: e instanceof ErroRegra ? e.message : "Não foi possível montar a reserva." };
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [passo, JSON.stringify(pedido), reservas, habilitados.data]);
+  }, [passo, pedido, usuario, habilitados.data, reservas, hoje]);
 
   const conflitosPorBaia = useMemo(() => {
     const mapa = new Map<number, number>();
     if (!turnos.length || !datas.length) return mapa;
-    for (const n of NUMEROS_BAIAS) mapa.set(n, new Set(conflitos({ baia: n, turnos, datas }, reservas, SEMESTRE).map((c) => c.data)).size);
+    for (const n of NUMEROS_BAIAS)
+      mapa.set(
+        n,
+        new Set(conflitos({ baia: n, turnos, datas }, reservas, SEMESTRE).map((c) => c.data)).size,
+      );
     return mapa;
   }, [reservas, turnos, datas]);
 
   // discentes têm no máximo MAX_RESERVAS_ATIVAS reservas com dias pela frente; avisa antes de preencher tudo
-  const limiteAtingido = !usuario.admin && reservasAtivasDe(reservas, usuario.email, SEMESTRE, hoje).length >= MAX_RESERVAS_ATIVAS;
+  const limiteAtingido =
+    !usuario.admin &&
+    reservasAtivasDe(reservas, usuario.email, SEMESTRE, hoje).length >= MAX_RESERVAS_ATIVAS;
   const passo1Ok = !limiteAtingido && nome.trim().length > 1 && !!nivel && (!usuario.admin || !!email);
   const passo2Ok = !!baia && turnos.length > 0 && datas.length > 0;
 
@@ -152,11 +236,21 @@ export function ModalReserva({
     if (!pedido || !resultado.plano) return;
     setErroEnvio(null);
     try {
-      const r = await reservar.mutateAsync({ ...pedido, aceitarParcial: resultado.plano.ocupadas.length > 0 });
+      const r = await reservar.mutateAsync({
+        ...pedido,
+        aceitarParcial: resultado.plano.ocupadas.length > 0,
+      });
       const total = resultado.plano.datas.length;
       // para a própria reserva, oferece colocar os turnos no Google Agenda
-      const agenda = r.reserva.emailDiscente === usuario.email ? linksDaReserva(r.reserva.baia, r.reserva.turnos, datasFuturas(r.reserva, SEMESTRE, hoje)) : undefined;
-      toast(`Mesa ${r.reserva.baia} reservada · ${total} ${total === 1 ? "dia" : "dias"}`, "sucesso", agenda);
+      const agenda =
+        r.reserva.emailDiscente === usuario.email
+          ? linksDaReserva(r.reserva.baia, r.reserva.turnos, datasFuturas(r.reserva, SEMESTRE, hoje))
+          : undefined;
+      toast(
+        `Mesa ${r.reserva.baia} reservada · ${total} ${total === 1 ? "dia" : "dias"}`,
+        "sucesso",
+        agenda,
+      );
       aoReservar(r.reserva.baia);
       aoFechar();
     } catch (e) {
@@ -165,7 +259,10 @@ export function ModalReserva({
   };
 
   const pessoas = (habilitados.data ?? []).filter(
-    (u) => !buscaPessoa || u.nome.toLowerCase().includes(buscaPessoa.toLowerCase()) || u.email.includes(buscaPessoa.toLowerCase()),
+    (u) =>
+      !buscaPessoa ||
+      u.nome.toLowerCase().includes(buscaPessoa.toLowerCase()) ||
+      u.email.includes(buscaPessoa.toLowerCase()),
   );
 
   return (
@@ -181,7 +278,11 @@ export function ModalReserva({
             {passo === 0 ? "Cancelar" : "Voltar"}
           </Botao>
           {passo < 2 ? (
-            <Botao variante="primario" disabled={passo === 0 ? !passo1Ok : !passo2Ok} onClick={() => ir(passo + 1)}>
+            <Botao
+              variante="primario"
+              disabled={passo === 0 ? !passo1Ok : !passo2Ok}
+              onClick={() => ir(passo + 1)}
+            >
               Continuar
             </Botao>
           ) : resultado.plano && resultado.plano.ocupadas.length > 0 ? (
@@ -195,7 +296,12 @@ export function ModalReserva({
               </Botao>
             </div>
           ) : (
-            <Botao variante="primario" disabled={!resultado.plano} onClick={confirmar} carregando={reservar.isPending}>
+            <Botao
+              variante="primario"
+              disabled={!resultado.plano}
+              onClick={confirmar}
+              carregando={reservar.isPending}
+            >
               Confirmar reserva
             </Botao>
           )}
@@ -217,7 +323,12 @@ export function ModalReserva({
               {limiteAtingido && <Alerta tipo="aviso">{MENSAGEM_LIMITE}</Alerta>}
               {usuario.admin && (
                 <Campo rotulo="Reservar para" dica="Só usuários já cadastrados e liberados.">
-                  <input className={cx(classeInput, "mb-2")} placeholder="Buscar por nome ou e-mail" value={buscaPessoa} onChange={(e) => setBuscaPessoa(e.target.value)} />
+                  <input
+                    className={cx(classeInput, "mb-2")}
+                    placeholder="Buscar por nome ou e-mail"
+                    value={buscaPessoa}
+                    onChange={(e) => setBuscaPessoa(e.target.value)}
+                  />
                   <div className="max-h-44 overflow-y-auto rounded-xl border border-borda">
                     {habilitados.isLoading && <div className="p-3 text-sm text-suave">Carregando…</div>}
                     {pessoas.map((u) => (
@@ -240,14 +351,21 @@ export function ModalReserva({
                   </div>
                 </Campo>
               )}
-              <Campo rotulo={email === usuario.email ? "Reservando como" : "Reservando para"} dica="O nome vem da conta Google cadastrada e não pode ser alterado aqui.">
+              <Campo
+                rotulo={email === usuario.email ? "Reservando como" : "Reservando para"}
+                dica="O nome vem da conta Google cadastrada e não pode ser alterado aqui."
+              >
                 <div className="flex items-center gap-3 rounded-xl border border-borda bg-surface-2/60 px-3 py-2.5">
                   <Avatar nome={nome || email} foto={foto} cor={nivel ?? "destaque"} />
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{nome}</span>
                     <span className="block truncate text-xs text-suave">{email}</span>
                   </span>
-                  {email === usuario.email && <span className="ml-auto rounded-full bg-destaque px-1.5 py-0.5 text-[10px] font-semibold text-white">Você</span>}
+                  {email === usuario.email && (
+                    <span className="ml-auto rounded-full bg-destaque px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      Você
+                    </span>
+                  )}
                 </div>
               </Campo>
               <Campo rotulo="Nível">
@@ -259,7 +377,12 @@ export function ModalReserva({
                     valor: n,
                     rotulo: (
                       <span className="inline-flex items-center gap-2">
-                        <span className={cx("size-2 rounded-full", n === "mestrado" ? "bg-mestrado" : "bg-doutorado")} />
+                        <span
+                          className={cx(
+                            "size-2 rounded-full",
+                            n === "mestrado" ? "bg-mestrado" : "bg-doutorado",
+                          )}
+                        />
                         {NIVEL_ROTULO[n]}
                       </span>
                     ),
@@ -268,7 +391,11 @@ export function ModalReserva({
               </Campo>
               <Campo rotulo="Orientador(a)" opcional>
                 {listaOrientadores.length > 0 ? (
-                  <select className={cx(classeInput, "cursor-pointer appearance-auto")} value={listaOrientadores.includes(orientador) ? orientador : ""} onChange={(e) => setOrientador(e.target.value)}>
+                  <select
+                    className={cx(classeInput, "cursor-pointer appearance-auto")}
+                    value={listaOrientadores.includes(orientador) ? orientador : ""}
+                    onChange={(e) => setOrientador(e.target.value)}
+                  >
                     <option value="">Não informar</option>
                     {listaOrientadores.map((o) => (
                       <option key={o} value={o}>
@@ -279,7 +406,12 @@ export function ModalReserva({
                 ) : orientadores.isLoading ? (
                   <div className={cx(classeInput, "flex items-center text-suave")}>Carregando…</div>
                 ) : (
-                  <input className={classeInput} value={orientador} onChange={(e) => setOrientador(e.target.value)} placeholder="Ex.: Prof.ª Helena Duarte" />
+                  <input
+                    className={classeInput}
+                    value={orientador}
+                    onChange={(e) => setOrientador(e.target.value)}
+                    placeholder="Ex.: Prof.ª Helena Duarte"
+                  />
                 )}
               </Campo>
             </>
@@ -296,10 +428,18 @@ export function ModalReserva({
                         key={t}
                         type="button"
                         aria-pressed={ativo}
-                        onClick={() => setTurnos((atual) => (ativo ? atual.filter((x) => x !== t) : TURNOS.filter((x) => x === t || atual.includes(x))))}
+                        onClick={() =>
+                          setTurnos((atual) =>
+                            ativo
+                              ? atual.filter((x) => x !== t)
+                              : TURNOS.filter((x) => x === t || atual.includes(x)),
+                          )
+                        }
                         className={cx(
                           "relative cursor-pointer rounded-2xl border p-3 text-left transition",
-                          ativo ? "border-destaque bg-destaque-suave" : "border-borda hover:border-borda-forte",
+                          ativo
+                            ? "border-destaque bg-destaque-suave"
+                            : "border-borda hover:border-borda-forte",
                         )}
                       >
                         <span className="block text-sm font-semibold">{TURNO_INFO[t].rotulo}</span>
@@ -331,7 +471,9 @@ export function ModalReserva({
                       onClick={() => setModo(m)}
                       className={cx(
                         "cursor-pointer rounded-full px-3 py-1.5 text-[13px] font-medium transition",
-                        modo === m ? "bg-texto text-[var(--surface)]" : "bg-surface-2 text-suave hover:text-texto",
+                        modo === m
+                          ? "bg-texto text-[var(--surface)]"
+                          : "bg-surface-2 text-suave hover:text-texto",
                       )}
                     >
                       {MODO_ROTULO[m]}
@@ -343,25 +485,50 @@ export function ModalReserva({
               <motion.div layout className="space-y-4 rounded-2xl bg-surface-2/60 p-4">
                 {modo === "unico" && (
                   <Campo rotulo="Data">
-                    <input type="date" className={classeInput} min={primeiroDia} max={SEMESTRE.fim} value={data} onChange={(e) => setData(e.target.value)} />
+                    <input
+                      type="date"
+                      className={classeInput}
+                      min={primeiroDia}
+                      max={SEMESTRE.fim}
+                      value={data}
+                      onChange={(e) => setData(e.target.value)}
+                    />
                   </Campo>
                 )}
                 {modo === "avulsas" && (
                   <div>
                     <p className="mb-3 text-sm text-suave">Toque nos dias que você vai usar.</p>
                     <CalendarioSemestre
-                      estado={(d) => (d < hoje ? "inativo" : avulsas.includes(d) ? "marcado" : "disponivel")}
-                      aoClicar={(d) => setAvulsas((a) => (a.includes(d) ? a.filter((x) => x !== d) : [...a, d].sort()))}
+                      estado={(d) =>
+                        d < hoje ? "inativo" : avulsas.includes(d) ? "marcado" : "disponivel"
+                      }
+                      aoClicar={(d) =>
+                        setAvulsas((a) => (a.includes(d) ? a.filter((x) => x !== d) : [...a, d].sort()))
+                      }
                     />
                   </div>
                 )}
                 {(modo === "periodo" || modo === "semana" || modo === "intervalo") && (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Campo rotulo="De">
-                      <input type="date" className={classeInput} min={primeiroDia} max={SEMESTRE.fim} value={de} onChange={(e) => setDe(e.target.value)} />
+                      <input
+                        type="date"
+                        className={classeInput}
+                        min={primeiroDia}
+                        max={SEMESTRE.fim}
+                        value={de}
+                        onChange={(e) => setDe(e.target.value)}
+                      />
                     </Campo>
                     <Campo rotulo="Até">
-                      <input type="date" className={classeInput} min={de} max={SEMESTRE.fim} value={ate} onChange={(e) => setAte(e.target.value)} />
+                      <input
+                        type="date"
+                        className={classeInput}
+                        min={de}
+                        max={SEMESTRE.fim}
+                        value={ate}
+                        onChange={(e) => setAte(e.target.value)}
+                      />
                     </Campo>
                   </div>
                 )}
@@ -375,10 +542,16 @@ export function ModalReserva({
                             key={d}
                             type="button"
                             aria-pressed={ativo}
-                            onClick={() => setDias((atual) => (ativo ? atual.filter((x) => x !== d) : [...atual, d].sort()))}
+                            onClick={() =>
+                              setDias((atual) =>
+                                ativo ? atual.filter((x) => x !== d) : [...atual, d].sort(),
+                              )
+                            }
                             className={cx(
                               "h-10 cursor-pointer rounded-xl text-sm font-medium transition",
-                              ativo ? "bg-destaque text-white" : "bg-surface text-suave ring-1 ring-borda hover:text-texto",
+                              ativo
+                                ? "bg-destaque text-white"
+                                : "bg-surface text-suave ring-1 ring-borda hover:text-texto",
                             )}
                           >
                             {["", "Seg", "Ter", "Qua", "Qui", "Sex"][d]}
@@ -389,13 +562,26 @@ export function ModalReserva({
                   </Campo>
                 )}
                 {modo === "intervalo" && (
-                  <Campo rotulo="Frequência" dica="Conta só dias letivos: fins de semana e feriados são pulados.">
+                  <Campo
+                    rotulo="Frequência"
+                    dica="Conta só dias letivos: fins de semana e feriados são pulados."
+                  >
                     <div className="flex items-center gap-3">
-                      <Botao tamanho="sm" aria-label="Diminuir" onClick={() => setIntervalo((n) => Math.max(2, n - 1))}>
+                      <Botao
+                        tamanho="sm"
+                        aria-label="Diminuir"
+                        onClick={() => setIntervalo((n) => Math.max(2, n - 1))}
+                      >
                         −
                       </Botao>
-                      <span className="min-w-40 text-center text-sm font-medium">{intervalo === 2 ? "Dia sim, dia não" : `A cada ${intervalo} dias`}</span>
-                      <Botao tamanho="sm" aria-label="Aumentar" onClick={() => setIntervalo((n) => Math.min(10, n + 1))}>
+                      <span className="min-w-40 text-center text-sm font-medium">
+                        {intervalo === 2 ? "Dia sim, dia não" : `A cada ${intervalo} dias`}
+                      </span>
+                      <Botao
+                        tamanho="sm"
+                        aria-label="Aumentar"
+                        onClick={() => setIntervalo((n) => Math.min(10, n + 1))}
+                      >
                         +
                       </Botao>
                     </div>
@@ -403,7 +589,14 @@ export function ModalReserva({
                 )}
               </motion.div>
 
-              <Campo rotulo="Mesa" dica={baiaTravada ? `${email === usuario.email ? "Você já usa" : `${nome || "Essa pessoa"} já usa`} a mesa ${baiaTravada} neste semestre.` : "Em verde estão as mesas livres; em vermelho, as que já têm dias ocupados nesses turnos."}>
+              <Campo
+                rotulo="Mesa"
+                dica={
+                  baiaTravada
+                    ? `${email === usuario.email ? "Você já usa" : `${nome || "Essa pessoa"} já usa`} a mesa ${baiaTravada} neste semestre.`
+                    : "Em verde estão as mesas livres; em vermelho, as que já têm dias ocupados nesses turnos."
+                }
+              >
                 <div className="grid grid-cols-7 gap-1.5">
                   {NUMEROS_BAIAS.map((n) => {
                     const ativo = baia === n;
@@ -442,7 +635,10 @@ export function ModalReserva({
             <>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-surface-2/60 p-4">
                 <Info rotulo="Mesa" valor={String(pedido.baia)} grande />
-                <Info rotulo="Discente" valor={`${pedido.nomeDiscente} · ${NIVEL_ROTULO[pedido.nivel]}`} />
+                <Info
+                  rotulo="Discente"
+                  valor={`${pedido.nomeDiscente} · ${NIVEL_ROTULO[pedido.nivel]}`}
+                />
                 <Info rotulo="Turnos" valor={descreverTurnos(pedido.turnos)} />
                 <Info rotulo="Quando" valor={descreverRegra(pedido.regra)} />
               </div>
@@ -454,10 +650,16 @@ export function ModalReserva({
                   {resultado.plano.ocupadas.length > 0 && (
                     <Alerta tipo="aviso">
                       <strong>
-                        {resultado.plano.ocupadas.length} {resultado.plano.ocupadas.length === 1 ? "data indisponível" : "datas indisponíveis"}
+                        {resultado.plano.ocupadas.length}{" "}
+                        {resultado.plano.ocupadas.length === 1
+                          ? "data indisponível"
+                          : "datas indisponíveis"}
                       </strong>{" "}
-                      nessa mesa: {resultado.plano.ocupadas.slice(0, 6).map(formatarDataCurta).join(", ")}
-                      {resultado.plano.ocupadas.length > 6 && ` e mais ${resultado.plano.ocupadas.length - 6}`}. Você pode reservar só as livres ou escolher outra mesa.
+                      nessa mesa:{" "}
+                      {resultado.plano.ocupadas.slice(0, 6).map(formatarDataCurta).join(", ")}
+                      {resultado.plano.ocupadas.length > 6 &&
+                        ` e mais ${resultado.plano.ocupadas.length - 6}`}
+                      . Você pode reservar só as livres ou escolher outra mesa.
                     </Alerta>
                   )}
                   <div>
@@ -465,15 +667,24 @@ export function ModalReserva({
                       <Resumo datas={resultado.plano.datas.length} turnos={pedido.turnos.length} />
                       <div className="flex gap-3 text-xs text-suave">
                         <Legenda classe="bg-destaque" texto="Reservado" />
-                        {resultado.plano.ocupadas.length > 0 && <Legenda classe="bg-perigo-suave" texto="Ocupado" />}
+                        {resultado.plano.ocupadas.length > 0 && (
+                          <Legenda classe="bg-perigo-suave" texto="Ocupado" />
+                        )}
                       </div>
                     </div>
                     <CalendarioSemestre
-                      estado={(d) => (resultado.plano!.datas.includes(d) ? "marcado" : resultado.plano!.ocupadas.includes(d) ? "ocupado" : "inativo")}
+                      estado={(d) =>
+                        resultado.plano!.datas.includes(d)
+                          ? "marcado"
+                          : resultado.plano!.ocupadas.includes(d)
+                            ? "ocupado"
+                            : "inativo"
+                      }
                     />
                   </div>
                   <p className="rounded-2xl border border-borda bg-surface-2/50 px-3.5 py-2.5 text-xs leading-relaxed text-suave">
-                    <strong className="font-medium text-texto">{NUMERO_SALA}:</strong> lembre-se de deixar a mesa limpa ao sair, respeitar o horário do turno e usar fones de ouvido.
+                    <strong className="font-medium text-texto">{NUMERO_SALA}:</strong> lembre-se de
+                    deixar a mesa limpa ao sair, respeitar o horário do turno e usar fones de ouvido.
                   </p>
                 </>
               )}
@@ -491,8 +702,22 @@ function Etapas({ atual }: { atual: number }) {
     <span className="mt-1 flex items-center gap-2">
       {PASSOS.map((p, i) => (
         <span key={p} className="flex items-center gap-2">
-          <span className={cx("flex items-center gap-1.5 text-xs font-medium transition-colors", i <= atual ? "text-texto" : "text-suave")}>
-            <span className={cx("grid size-5 place-items-center rounded-full text-[10px] transition-colors", i < atual ? "bg-destaque text-white" : i === atual ? "bg-texto text-[var(--surface)]" : "bg-surface-2")}>
+          <span
+            className={cx(
+              "flex items-center gap-1.5 text-xs font-medium transition-colors",
+              i <= atual ? "text-texto" : "text-suave",
+            )}
+          >
+            <span
+              className={cx(
+                "grid size-5 place-items-center rounded-full text-[10px] transition-colors",
+                i < atual
+                  ? "bg-destaque text-white"
+                  : i === atual
+                    ? "bg-texto text-[var(--surface)]"
+                    : "bg-surface-2",
+              )}
+            >
               {i < atual ? <IconeCheck className="size-3" /> : i + 1}
             </span>
             <span className={cx(i !== atual && "hidden sm:inline")}>{p}</span>
@@ -507,9 +732,11 @@ function Etapas({ atual }: { atual: number }) {
 function Resumo({ datas, turnos }: { datas: number; turnos: number }) {
   return (
     <motion.div layout className="text-sm">
-      <span className="font-semibold tabular-nums">{datas}</span> <span className="text-suave">{datas === 1 ? "dia" : "dias"}</span>
+      <span className="font-semibold tabular-nums">{datas}</span>{" "}
+      <span className="text-suave">{datas === 1 ? "dia" : "dias"}</span>
       <span className="mx-1.5 text-suave">·</span>
-      <span className="font-semibold tabular-nums">{datas * turnos}</span> <span className="text-suave">{datas * turnos === 1 ? "turno" : "turnos"}</span>
+      <span className="font-semibold tabular-nums">{datas * turnos}</span>{" "}
+      <span className="text-suave">{datas * turnos === 1 ? "turno" : "turnos"}</span>
     </motion.div>
   );
 }
@@ -529,17 +756,5 @@ function Legenda({ classe, texto }: { classe: string; texto: string }) {
       <span className={cx("size-2.5 rounded-sm", classe)} />
       {texto}
     </span>
-  );
-}
-
-export function Alerta({ tipo, children }: { tipo: "erro" | "aviso"; children: React.ReactNode }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      className={cx("rounded-2xl px-4 py-3 text-sm leading-relaxed", tipo === "erro" ? "bg-perigo-suave text-perigo" : "bg-doutorado-suave text-texto")}
-    >
-      {children}
-    </motion.div>
   );
 }

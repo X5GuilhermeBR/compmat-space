@@ -22,7 +22,16 @@ const ana: Reserva = {
 function estados(): Map<number, EstadoBaia> {
   const vazio = { manha: false, tarde: false, noite: false };
   return new Map(
-    NUMEROS_BAIAS.map((n) => [n, { ocupante: n === 3 ? ana : undefined, turnosDoDia: { ...vazio, manha: n === 3 }, minha: false, destacada: false, esmaecida: false }]),
+    NUMEROS_BAIAS.map((n) => [
+      n,
+      {
+        ocupante: n === 3 ? ana : undefined,
+        turnosDoDia: { ...vazio, manha: n === 3 },
+        minha: false,
+        destacada: false,
+        esmaecida: false,
+      },
+    ]),
   );
 }
 
@@ -33,11 +42,15 @@ beforeAll(() => {
 describe("CarrosselBaias", () => {
   it("lists every desk in order and opens the one tapped", async () => {
     const aoEscolher = vi.fn();
-    render(<CarrosselBaias estados={estados()} turno="manha" chaveAnimacao="k" aoEscolher={aoEscolher} />);
+    render(
+      <CarrosselBaias estados={estados()} turno="manha" chaveAnimacao="k" aoEscolher={aoEscolher} />,
+    );
     const cartoes = within(screen.getByRole("list", { name: "Mesas" })).getAllByRole("listitem");
     expect(cartoes).toHaveLength(TOTAL_BAIAS);
     expect(cartoes[0]).toHaveAccessibleName(/Mesa 1, livre/);
-    expect(screen.getByText(/mesas livres/)).toHaveTextContent(`${TOTAL_BAIAS - 1} mesas livres · manhã`);
+    expect(screen.getByText(/mesas livres/)).toHaveTextContent(
+      `${TOTAL_BAIAS - 1} mesas livres · manhã`,
+    );
 
     await userEvent.click(screen.getByRole("listitem", { name: /Mesa 3, ocupada por Ana Souza/ }));
     expect(aoEscolher).toHaveBeenCalledWith(3);

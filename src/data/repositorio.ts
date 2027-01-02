@@ -1,5 +1,15 @@
 import type { PedidoReserva } from "../domain/regras";
-import type { Anexo, Aviso, DadosAnexo, DadosEventoAcademico, DataISO, EventoAcademico, ItemEstoque, Reserva, Usuario } from "../domain/tipos";
+import type {
+  Anexo,
+  Aviso,
+  DadosAnexo,
+  DadosEventoAcademico,
+  DataISO,
+  EventoAcademico,
+  ItemEstoque,
+  Reserva,
+  Usuario,
+} from "../domain/tipos";
 
 export interface ResultadoReserva {
   reserva: Reserva;
@@ -54,4 +64,4 @@ export interface Repositorio {
 }
 
 /** Disparado em `window` quando o login do Google expira no meio do uso; a página volta ao login. */
-export const EVENTO_SESSAO_EXPIRADA = "mapa-baias:sessao-expirada";
+export const EVENTO_SESSAO_EXPIRADA = "compmat:sessao-expirada";

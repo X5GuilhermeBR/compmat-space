@@ -28,14 +28,24 @@ export function Login() {
         <p className="mt-1.5 text-sm text-suave">
           {NUMERO_SALA} · {SEMESTRE.rotulo}
         </p>
-        <p className="mt-6 text-sm leading-relaxed text-suave">Reserve sua mesa agora e garanta seu lugar na sala durante todo o semestre.</p>
+        <p className="mt-6 text-sm leading-relaxed text-suave">
+          Reserve sua mesa agora e garanta seu lugar na sala durante todo o semestre.
+        </p>
         {modoDemonstracao ? (
-          <Botao variante="secundario" className="mt-6 h-12 w-full text-[15px]" onClick={() => setEscolhendo(true)}>
+          <Botao
+            variante="secundario"
+            className="mt-6 h-12 w-full text-[15px]"
+            onClick={() => setEscolhendo(true)}
+          >
             <IconeGoogle />
             Entrar com Google
           </Botao>
         ) : (
-          <EntrarComGoogle aoEntrar={(credencial) => entrar.mutate({ credencial })} entrando={entrar.isPending} erro={entrar.error?.message} />
+          <EntrarComGoogle
+            aoEntrar={(credencial) => entrar.mutate({ credencial })}
+            entrando={entrar.isPending}
+            erro={entrar.error?.message}
+          />
         )}
         <p className="mt-4 text-xs text-suave">Faça seu acesso usando uma conta Gmail.</p>
       </motion.div>
@@ -78,14 +88,26 @@ export function Login() {
             Usar outra conta
           </label>
           <div className="flex gap-2">
-            <input id="outra-conta" type="email" placeholder="voce@gmail.com" value={outro} onChange={(e) => setOutro(e.target.value)} className={classeInput} />
+            <input
+              id="outra-conta"
+              type="email"
+              placeholder="voce@gmail.com"
+              value={outro}
+              onChange={(e) => setOutro(e.target.value)}
+              className={classeInput}
+            />
             <Botao type="submit" variante="primario" className="h-11" carregando={entrar.isPending}>
               Entrar
             </Botao>
           </div>
           <AnimatePresence>
             {entrar.error && (
-              <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="mt-2 text-sm text-perigo">
+              <motion.p
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                className="mt-2 text-sm text-perigo"
+              >
                 {entrar.error.message}
               </motion.p>
             )}
@@ -100,11 +122,23 @@ export function Login() {
  * Botão oficial do Google Identity Services. Quem já entrou antes volta sozinho (One Tap com
  * seleção automática), a não ser que tenha clicado em "Sair".
  */
-function EntrarComGoogle({ aoEntrar, entrando, erro }: { aoEntrar: (credencial: string) => void; entrando: boolean; erro?: string }) {
+function EntrarComGoogle({
+  aoEntrar,
+  entrando,
+  erro,
+}: {
+  aoEntrar: (credencial: string) => void;
+  entrando: boolean;
+  erro?: string;
+}) {
   const alvo = useRef<HTMLDivElement>(null);
   const callback = useRef(aoEntrar);
-  callback.current = aoEntrar;
-  const [falha, setFalha] = useState<string | null>(GOOGLE_CLIENT_ID ? null : "O login do Google não foi configurado (VITE_GOOGLE_CLIENT_ID).");
+  useEffect(() => {
+    callback.current = aoEntrar;
+  }, [aoEntrar]);
+  const [falha, setFalha] = useState<string | null>(
+    GOOGLE_CLIENT_ID ? null : "O login do Google não foi configurado (VITE_GOOGLE_CLIENT_ID).",
+  );
   const [pronto, setPronto] = useState(false);
 
   useEffect(() => {
@@ -146,7 +180,15 @@ function EntrarComGoogle({ aoEntrar, entrando, erro }: { aoEntrar: (credencial: 
     <div className="mt-6">
       <div className="relative flex min-h-12 items-center justify-center">
         {/* color-scheme claro evita o fundo branco opaco que o navegador pinta atrás do iframe do Google no tema escuro */}
-        <div ref={alvo} style={{ colorScheme: "light" }} className={entrando ? "pointer-events-none flex w-full justify-center opacity-40" : "flex w-full justify-center"} />
+        <div
+          ref={alvo}
+          style={{ colorScheme: "light" }}
+          className={
+            entrando
+              ? "pointer-events-none flex w-full justify-center opacity-40"
+              : "flex w-full justify-center"
+          }
+        />
         {(entrando || (!pronto && !falha)) && (
           <span className="absolute inset-0 grid place-items-center text-suave">
             <Spinner />
@@ -155,7 +197,13 @@ function EntrarComGoogle({ aoEntrar, entrando, erro }: { aoEntrar: (credencial: 
       </div>
       <AnimatePresence>
         {mensagem && (
-          <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="mt-3 text-sm text-perigo" role="alert">
+          <motion.p
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="mt-3 text-sm text-perigo"
+            role="alert"
+          >
             {mensagem}
           </motion.p>
         )}
@@ -168,7 +216,10 @@ function EntrarComGoogle({ aoEntrar, entrando, erro }: { aoEntrar: (credencial: 
 function FundoBaias() {
   const cores = ["var(--mestrado-soft)", "var(--doutorado-soft)", "var(--surface-2)"];
   return (
-    <div className="pointer-events-none absolute inset-0 grid grid-cols-6 gap-3 p-3 opacity-70 [mask-image:radial-gradient(ellipse_at_center,transparent_20%,black_75%)] sm:grid-cols-10" aria-hidden>
+    <div
+      className="pointer-events-none absolute inset-0 grid grid-cols-6 gap-3 p-3 opacity-70 [mask-image:radial-gradient(ellipse_at_center,transparent_20%,black_75%)] sm:grid-cols-10"
+      aria-hidden
+    >
       {Array.from({ length: 60 }, (_, i) => (
         <motion.div
           key={i}

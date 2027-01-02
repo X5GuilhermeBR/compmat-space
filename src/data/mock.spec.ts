@@ -11,7 +11,13 @@ describe("demo data", () => {
   it("has no conflicting reservations", () => {
     for (const r of reservas) {
       const outras = reservas.filter((x) => x.id !== r.id);
-      expect(conflitos({ baia: r.baia, turnos: r.turnos, datas: datasDaReserva(r, SEMESTRE) }, outras, SEMESTRE)).toEqual([]);
+      expect(
+        conflitos(
+          { baia: r.baia, turnos: r.turnos, datas: datasDaReserva(r, SEMESTRE) },
+          outras,
+          SEMESTRE,
+        ),
+      ).toEqual([]);
     }
   });
 
@@ -25,7 +31,8 @@ describe("demo data", () => {
   });
 
   it("only books for enabled users", () => {
-    for (const r of reservas) expect(usuarios.find((u) => u.email === r.emailDiscente)?.habilitado).toBe(true);
+    for (const r of reservas)
+      expect(usuarios.find((u) => u.email === r.emailDiscente)?.habilitado).toBe(true);
   });
 
   it("covers every shift", () => {
@@ -48,7 +55,9 @@ describe("MockRepositorio", () => {
     const repo = new MockRepositorio(0);
     await repo.entrar("ana.souza@gmail.com");
     const lista = await repo.ocupacao();
-    expect(lista.filter((r) => r.emailDiscente).every((r) => r.emailDiscente === "ana.souza@gmail.com")).toBe(true);
+    expect(
+      lista.filter((r) => r.emailDiscente).every((r) => r.emailDiscente === "ana.souza@gmail.com"),
+    ).toBe(true);
   });
 
   it("persists a reservation across instances", async () => {
@@ -64,7 +73,11 @@ describe("MockRepositorio", () => {
       aceitarParcial: false,
     });
     const outra = new MockRepositorio(0);
-    expect((await outra.ocupacao()).some((r) => r.baia === 21 && r.emailDiscente === "julia.campos@gmail.com")).toBe(true);
+    expect(
+      (await outra.ocupacao()).some(
+        (r) => r.baia === 21 && r.emailDiscente === "julia.campos@gmail.com",
+      ),
+    ).toBe(true);
   });
 });
 
@@ -83,7 +96,9 @@ describe("MockRepositorio rules shared with the Apps Script", () => {
       regra: { modo: "unico" as const, data: "2027-07-30" },
       aceitarParcial: false,
     };
-    await expect(repo.reservar({ ...pedido, orientador: "Prof. Inventado" })).rejects.toMatchObject({ codigo: "dados-invalidos" });
+    await expect(repo.reservar({ ...pedido, orientador: "Prof. Inventado" })).rejects.toMatchObject({
+      codigo: "dados-invalidos",
+    });
     const [primeiro] = await repo.orientadores();
     const { reserva } = await repo.reservar({ ...pedido, orientador: primeiro });
     expect(reserva.nomeDiscente).toBe("Júlia Campos");
@@ -95,7 +110,9 @@ describe("MockRepositorio rules shared with the Apps Script", () => {
     await repo.entrar("nova.pessoa@gmail.com", "Nova Pessoa");
     await repo.entrar("ana.souza@gmail.com");
     await expect(repo.todosUsuarios()).rejects.toMatchObject({ codigo: "sem-permissao" });
-    await expect(repo.definirHabilitado("nova.pessoa@gmail.com", true)).rejects.toMatchObject({ codigo: "sem-permissao" });
+    await expect(repo.definirHabilitado("nova.pessoa@gmail.com", true)).rejects.toMatchObject({
+      codigo: "sem-permissao",
+    });
 
     await repo.entrar("coordenacao.ppg@gmail.com");
     const todos = await repo.todosUsuarios();
@@ -104,8 +121,12 @@ describe("MockRepositorio rules shared with the Apps Script", () => {
     const primeiroLiberado = todos.findIndex((u) => u.habilitado);
     expect(todos.slice(primeiroLiberado).every((u) => u.habilitado)).toBe(true);
     expect((await repo.definirHabilitado("nova.pessoa@gmail.com", true)).habilitado).toBe(true);
-    expect((await repo.usuariosHabilitados()).some((u) => u.email === "nova.pessoa@gmail.com")).toBe(true);
-    await expect(repo.definirHabilitado("coordenacao.ppg@gmail.com", false)).rejects.toMatchObject({ codigo: "sem-permissao" });
+    expect((await repo.usuariosHabilitados()).some((u) => u.email === "nova.pessoa@gmail.com")).toBe(
+      true,
+    );
+    await expect(repo.definirHabilitado("coordenacao.ppg@gmail.com", false)).rejects.toMatchObject({
+      codigo: "sem-permissao",
+    });
   });
 
   it("shows the room stock to signed-in users", async () => {
@@ -118,9 +139,13 @@ describe("MockRepositorio rules shared with the Apps Script", () => {
   it("lets only admins save the room stock", async () => {
     const repo = new MockRepositorio(0);
     await repo.entrar("ana.souza@gmail.com");
-    await expect(repo.salvarEstoque([{ item: "Café", quantidade: 1 }])).rejects.toMatchObject({ codigo: "sem-permissao" });
+    await expect(repo.salvarEstoque([{ item: "Café", quantidade: 1 }])).rejects.toMatchObject({
+      codigo: "sem-permissao",
+    });
     await repo.entrar("coordenacao.ppg@gmail.com");
-    expect(await repo.salvarEstoque([{ item: " Café ", quantidade: 4 }])).toEqual([{ item: "Café", quantidade: 4 }]);
+    expect(await repo.salvarEstoque([{ item: " Café ", quantidade: 4 }])).toEqual([
+      { item: "Café", quantidade: 4 },
+    ]);
     expect(await repo.estoque()).toEqual([{ item: "Café", quantidade: 4 }]);
   });
 
@@ -144,7 +169,9 @@ describe("MockRepositorio rules shared with the Apps Script", () => {
     await repo.entrar("ana.souza@gmail.com");
     const iniciais = await repo.anexos();
     expect(iniciais.map((a) => a.titulo)).toContain("Deliberação UERJ nº12/2023");
-    await expect(repo.salvarAnexo({ titulo: "X", url: "https://exemplo.com/x.pdf" })).rejects.toMatchObject({ codigo: "sem-permissao" });
+    await expect(
+      repo.salvarAnexo({ titulo: "X", url: "https://exemplo.com/x.pdf" }),
+    ).rejects.toMatchObject({ codigo: "sem-permissao" });
     await expect(repo.apagarAnexo(iniciais[0].id)).rejects.toMatchObject({ codigo: "sem-permissao" });
 
     await repo.entrar("coordenacao.ppg@gmail.com");
@@ -160,7 +187,11 @@ describe("MockRepositorio rules shared with the Apps Script", () => {
       titulo: "Manual v2",
       url: "https://exemplo.com/manual-v2.pdf",
     });
-    expect(editado).toMatchObject({ id: criado.id, titulo: "Manual v2", url: "https://exemplo.com/manual-v2.pdf" });
+    expect(editado).toMatchObject({
+      id: criado.id,
+      titulo: "Manual v2",
+      url: "https://exemplo.com/manual-v2.pdf",
+    });
     expect(editado.descricao).toBeUndefined();
     const restantes = await repo.apagarAnexo(criado.id);
     expect(restantes.some((a) => a.id === criado.id)).toBe(false);

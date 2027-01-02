@@ -23,12 +23,29 @@ export function validarAnexo(bruto: DadosAnexo): Omit<Anexo, "id" | "atualizadoE
   const categoria = (bruto.categoria ?? "").replace(/\s+/g, " ").trim();
 
   if (!titulo) throw new ErroRegra("dados-invalidos", "Informe o título do anexo.");
-  if (titulo.length > MAX_TITULO_ANEXO) throw new ErroRegra("dados-invalidos", `O título pode ter no máximo ${MAX_TITULO_ANEXO} caracteres.`);
-  if (descricao.length > MAX_DESCRICAO_ANEXO) throw new ErroRegra("dados-invalidos", `A descrição pode ter no máximo ${MAX_DESCRICAO_ANEXO} caracteres.`);
+  if (titulo.length > MAX_TITULO_ANEXO)
+    throw new ErroRegra(
+      "dados-invalidos",
+      `O título pode ter no máximo ${MAX_TITULO_ANEXO} caracteres.`,
+    );
+  if (descricao.length > MAX_DESCRICAO_ANEXO)
+    throw new ErroRegra(
+      "dados-invalidos",
+      `A descrição pode ter no máximo ${MAX_DESCRICAO_ANEXO} caracteres.`,
+    );
   if (!url) throw new ErroRegra("dados-invalidos", "Informe o link do PDF.");
-  if (url.length > MAX_URL_ANEXO) throw new ErroRegra("dados-invalidos", `O link pode ter no máximo ${MAX_URL_ANEXO} caracteres.`);
-  if (!ehUrlAnexoValida(url)) throw new ErroRegra("dados-invalidos", "Use um link https://, http:// ou um caminho ./documentos/arquivo.pdf.");
-  if (categoria.length > MAX_CATEGORIA_ANEXO) throw new ErroRegra("dados-invalidos", `A categoria pode ter no máximo ${MAX_CATEGORIA_ANEXO} caracteres.`);
+  if (url.length > MAX_URL_ANEXO)
+    throw new ErroRegra("dados-invalidos", `O link pode ter no máximo ${MAX_URL_ANEXO} caracteres.`);
+  if (!ehUrlAnexoValida(url))
+    throw new ErroRegra(
+      "dados-invalidos",
+      "Use um link https://, http:// ou um caminho ./documentos/arquivo.pdf.",
+    );
+  if (categoria.length > MAX_CATEGORIA_ANEXO)
+    throw new ErroRegra(
+      "dados-invalidos",
+      `A categoria pode ter no máximo ${MAX_CATEGORIA_ANEXO} caracteres.`,
+    );
 
   return {
     titulo,

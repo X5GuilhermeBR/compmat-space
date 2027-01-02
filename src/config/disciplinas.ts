@@ -2,7 +2,8 @@ import type { CompetenciaInscricao, DisciplinaCatalogo } from "../domain/inscric
 
 export const URL_TEMPLATE_INSCRICAO = `${import.meta.env.BASE_URL}documentos/Formulario_Inscricao-em-disciplinas.pdf`;
 
-export const URL_NOTICIA_HORARIOS_2026_2 = "https://ccomp.ime.uerj.br/noticias/disciplinas-e-horarios-2026-2/";
+export const URL_NOTICIA_HORARIOS_2026_2 =
+  "https://ccomp.ime.uerj.br/noticias/disciplinas-e-horarios-2026-2/";
 export const URL_PDF_PLANO_TURMAS_2026_2 =
   "https://ccomp.ime.uerj.br/wp-content/uploads/2026/08/PLANO-DE-TURMAS-2026.2-v3.4.pdf";
 
@@ -66,7 +67,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     diasHorarioCodigo: "2ª e 4ª T3-T4",
     horario: "2ª e 4ª · 14:20 às 16:00",
     sala: "6139-F",
-    temposUerj: ["2-T3", "2-T4", "4-T3", "4-T4"],
   },
   {
     codigo: "IME04727",
@@ -81,7 +81,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     diasHorarioCodigo: "5ª N1-N4",
     horario: "5ª · 18:00 às 21:20",
     sala: "6131-F",
-    temposUerj: ["5-N1", "5-N2", "5-N3", "5-N4"],
   },
   {
     codigo: "IME05702",
@@ -98,7 +97,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     sala: "6120-F",
     observacao:
       "Obrigatória somente para doutorandos(as) que aderiram à Deliberação UERJ nº 12/2023 (eletiva no mestrado).",
-    temposUerj: ["3-T5", "3-T6", "5-T5", "5-T6"],
   },
   {
     codigo: "IME05704",
@@ -113,7 +111,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     diasHorarioCodigo: "5ª T5-N2",
     horario: "5ª · 16:10 às 19:40",
     sala: "6006-A (LATESI)",
-    temposUerj: ["5-T5", "5-T6", "5-N1", "5-N2"],
   },
   {
     codigo: "IME06706",
@@ -128,7 +125,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     diasHorarioCodigo: "2ª e 4ª T5-T6",
     horario: "2ª e 4ª · 16:10 às 17:50",
     sala: "6120-F",
-    temposUerj: ["2-T5", "2-T6", "4-T5", "4-T6"],
   },
   {
     codigo: "IME04731",
@@ -143,7 +139,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     diasHorarioCodigo: "3ª T1-T4",
     horario: "3ª · 12:30 às 16:00",
     sala: "6145-F",
-    temposUerj: ["3-T1", "3-T2", "3-T3", "3-T4"],
   },
   {
     codigo: "IME06705",
@@ -158,7 +153,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     diasHorarioCodigo: "3ª e 5ª N1-N2",
     horario: "3ª e 5ª · 18:00 às 19:40",
     sala: "6019-A / 6023-1-F",
-    temposUerj: ["3-N1", "3-N2", "5-N1", "5-N2"],
   },
   {
     codigo: "IME04736",
@@ -173,7 +167,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     diasHorarioCodigo: "2ª e 4ª T4-T5",
     horario: "2ª e 4ª · 15:10 às 17:00",
     sala: "6019-F",
-    temposUerj: ["2-T4", "2-T5", "4-T4", "4-T5"],
   },
   {
     codigo: "IME00706(1)",
@@ -188,7 +181,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     diasHorarioCodigo: "3ª T5-N2",
     horario: "3ª · 16:10 às 19:40",
     sala: "6145-F",
-    temposUerj: ["3-T5", "3-T6", "3-N1", "3-N2"],
   },
   {
     codigo: "IME00706(2)",
@@ -203,7 +195,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     diasHorarioCodigo: "2ª e 4ª T3-T4",
     horario: "2ª e 4ª · 14:20 às 16:00",
     sala: "6131-F",
-    temposUerj: ["2-T3", "2-T4", "4-T3", "4-T4"],
   },
   {
     codigo: "IME00706(3)",
@@ -218,7 +209,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     diasHorarioCodigo: "2ª e 4ª T5-T6",
     horario: "2ª e 4ª · 16:10 às 17:50",
     sala: "6019-F",
-    temposUerj: ["2-T5", "2-T6", "4-T5", "4-T6"],
   },
   {
     codigo: "IME00706(4)",
@@ -233,7 +223,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     diasHorarioCodigo: "3ª T2-T5",
     horario: "3ª · 13:20 às 17:00",
     sala: "6131-F",
-    temposUerj: ["3-T2", "3-T3", "3-T4", "3-T5"],
   },
   {
     codigo: "IME00706(5)",
@@ -248,7 +237,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     diasHorarioCodigo: "3ª T6-N3",
     horario: "3ª · 17:00 às 20:30",
     sala: "6023-1-F",
-    temposUerj: ["3-T6", "3-N1", "3-N2", "3-N3"],
   },
   {
     codigo: "IME00706(6)",
@@ -263,7 +251,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     diasHorarioCodigo: "6ª M1-M4",
     horario: "6ª · 07:00 às 10:30",
     sala: "6023-1-F",
-    temposUerj: ["6-M1", "6-M2", "6-M3", "6-M4"],
   },
   {
     codigo: "IME00706(7)",
@@ -278,7 +265,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     diasHorarioCodigo: "2ª e 4ª N1-N2",
     horario: "2ª e 4ª · 18:00 às 19:40",
     sala: "6023-2-F / 6019-A",
-    temposUerj: ["2-N1", "2-N2", "4-N1", "4-N2"],
   },
   {
     codigo: "IME00706(8)",
@@ -293,7 +279,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     diasHorarioCodigo: "5ª M3-M6",
     horario: "5ª · 08:50 às 12:20",
     sala: "6019-A",
-    temposUerj: ["5-M3", "5-M4", "5-M5", "5-M6"],
   },
   {
     codigo: "IME00706(9)",
@@ -308,7 +293,6 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     diasHorarioCodigo: "4ª N2-N5",
     horario: "4ª · 18:50 às 22:10",
     sala: "6023-1-F",
-    temposUerj: ["4-N2", "4-N3", "4-N4", "4-N5"],
   },
 
   // Atividades e matrículas curriculares previstas no Plano de Turmas 2026/2
@@ -349,7 +333,8 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     turno: "Flexível",
     horario: "Conforme grade da IES externa",
     sala: "IES externa",
-    observacao: "Indicar denominação, nº de créditos, Instituição e nome do(a) professor(a) anexando o programa.",
+    observacao:
+      "Indicar denominação, nº de créditos, Instituição e nome do(a) professor(a) anexando o programa.",
   },
   {
     codigo: "IME999098",
@@ -362,7 +347,8 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     turno: "Flexível",
     horario: "Conforme turma de graduação acompanhada",
     sala: "IME/UERJ",
-    observacao: "A atividade de Estágio de Docência I e II não deverá ser avaliada pelo(a) orientador(a).",
+    observacao:
+      "A atividade de Estágio de Docência I e II não deverá ser avaliada pelo(a) orientador(a).",
   },
   {
     codigo: "IME998101",
@@ -375,7 +361,8 @@ export const DISCIPLINAS_COMPMAT: DisciplinaCatalogo[] = [
     turno: "Flexível",
     horario: "Conforme turma de graduação acompanhada",
     sala: "IME/UERJ",
-    observacao: "A atividade de Estágio de Docência I e II não deverá ser avaliada pelo(a) orientador(a).",
+    observacao:
+      "A atividade de Estágio de Docência I e II não deverá ser avaliada pelo(a) orientador(a).",
   },
   {
     codigo: "IME997034",

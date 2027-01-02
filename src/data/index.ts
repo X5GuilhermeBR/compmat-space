@@ -5,7 +5,9 @@ import { MockRepositorio } from "./mockRepositorio";
 import { EVENTO_SESSAO_EXPIRADA, type Repositorio } from "./repositorio";
 
 if (MODO_DADOS !== "mock" && MODO_DADOS !== "apps-script") {
-  console.warn(`Modo de dados "${MODO_DADOS}" desconhecido; usando a demonstração local. Use "mock" ou "apps-script".`);
+  console.warn(
+    `Modo de dados "${MODO_DADOS}" desconhecido; usando a demonstração local. Use "mock" ou "apps-script".`,
+  );
 }
 
 /** Verdadeiro no modo "mock": login simulado, dados fictícios no navegador e atalhos de demonstração. */

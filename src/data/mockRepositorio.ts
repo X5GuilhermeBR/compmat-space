@@ -3,7 +3,13 @@ import { MAX_ANEXOS, validarAnexo } from "../domain/anexos";
 import { MAX_EVENTOS_ACADEMICOS, validarEventoAcademico } from "../domain/calendarioAcademico";
 import { momentoNaSala } from "../domain/datas";
 import { validarEstoque } from "../domain/estoque";
-import { cancelarReserva, ErroRegra, filtrarPrivacidade, planejarReserva, type PedidoReserva } from "../domain/regras";
+import {
+  cancelarReserva,
+  ErroRegra,
+  filtrarPrivacidade,
+  planejarReserva,
+  type PedidoReserva,
+} from "../domain/regras";
 import {
   MAX_AVISOS,
   MAX_TEXTO_AVISO,
@@ -17,7 +23,13 @@ import {
   type Usuario,
 } from "../domain/tipos";
 import { agora } from "../lib/relogio";
-import { anexosIniciais, dadosIniciais, estoqueInicial, eventosAcademicosIniciais, ORIENTADORES } from "./mock";
+import {
+  anexosIniciais,
+  dadosIniciais,
+  estoqueInicial,
+  eventosAcademicosIniciais,
+  ORIENTADORES,
+} from "./mock";
 import type { Repositorio, ResultadoReserva } from "./repositorio";
 
 interface Banco {
@@ -93,13 +105,23 @@ export class MockRepositorio implements Repositorio {
   async entrar(email: string, nome?: string) {
     await esperar(this.latenciaMs);
     const normalizado = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+$/.test(normalizado)) throw new ErroRegra("dados-invalidos", "E-mail inválido.");
+    if (!/^[^\s@]+@[^\s@]+$/.test(normalizado))
+      throw new ErroRegra("dados-invalidos", "E-mail inválido.");
     if (!dominioPermitido(normalizado)) {
-      throw new ErroRegra("sem-permissao", `Use uma conta ${DOMINIOS_PERMITIDOS.map((d) => `@${d}`).join(" ou ")}.`);
+      throw new ErroRegra(
+        "sem-permissao",
+        `Use uma conta ${DOMINIOS_PERMITIDOS.map((d) => `@${d}`).join(" ou ")}.`,
+      );
     }
     let usuario = this.banco.usuarios.find((u) => u.email === normalizado);
     if (!usuario) {
-      usuario = { email: normalizado, nome: nome?.trim() || normalizado.split("@")[0], habilitado: false, admin: false, criadoEm: new Date().toISOString() };
+      usuario = {
+        email: normalizado,
+        nome: nome?.trim() || normalizado.split("@")[0],
+        habilitado: false,
+        admin: false,
+        criadoEm: new Date().toISOString(),
+      };
       this.banco.usuarios.push(usuario);
     }
     usuario.ultimoAcesso = new Date().toISOString();
@@ -119,27 +141,34 @@ export class MockRepositorio implements Repositorio {
     const fotos = new Map(this.banco.usuarios.filter((u) => u.foto).map((u) => [u.email, u.foto]));
     const ativas = this.banco.reservas
       .filter((r) => r.status === "ativa")
-      .map((r) => (fotos.has(r.emailDiscente ?? "") ? { ...r, fotoDiscente: fotos.get(r.emailDiscente ?? "") } : r));
+      .map((r) =>
+        fotos.has(r.emailDiscente ?? "") ? { ...r, fotoDiscente: fotos.get(r.emailDiscente ?? "") } : r,
+      );
     return filtrarPrivacidade(ativas, this.autor());
   }
 
   async usuariosHabilitados() {
     await esperar(this.latenciaMs / 2);
-    if (!this.autor().admin) throw new ErroRegra("sem-permissao", "Só administradores veem a lista de usuários.");
+    if (!this.autor().admin)
+      throw new ErroRegra("sem-permissao", "Só administradores veem a lista de usuários.");
     return this.banco.usuarios.filter((u) => u.habilitado).sort((a, b) => a.nome.localeCompare(b.nome));
   }
 
   async todosUsuarios() {
     await esperar(this.latenciaMs / 2);
-    if (!this.autor().admin) throw new ErroRegra("sem-permissao", "Só administradores gerenciam usuários.");
-    return [...this.banco.usuarios].sort((a, b) => (a.habilitado === b.habilitado ? a.nome.localeCompare(b.nome) : a.habilitado ? 1 : -1));
+    if (!this.autor().admin)
+      throw new ErroRegra("sem-permissao", "Só administradores gerenciam usuários.");
+    return [...this.banco.usuarios].sort((a, b) =>
+      a.habilitado === b.habilitado ? a.nome.localeCompare(b.nome) : a.habilitado ? 1 : -1,
+    );
   }
 
   async definirHabilitado(email: string, habilitado: boolean) {
     await esperar(this.latenciaMs / 2);
     const autor = this.autor();
     if (!autor.admin) throw new ErroRegra("sem-permissao", "Só administradores gerenciam usuários.");
-    if (email === autor.email) throw new ErroRegra("sem-permissao", "Você não pode mudar o acesso da sua própria conta.");
+    if (email === autor.email)
+      throw new ErroRegra("sem-permissao", "Você não pode mudar o acesso da sua própria conta.");
     const u = this.banco.usuarios.find((x) => x.email === email);
     if (!u) throw new ErroRegra("discente-inexistente", "Usuário não encontrado.");
     u.habilitado = habilitado;
@@ -148,7 +177,9 @@ export class MockRepositorio implements Repositorio {
   }
 
   private listaAvisos() {
-    return [...(this.banco.avisos ?? [])].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)).slice(0, MAX_AVISOS);
+    return [...(this.banco.avisos ?? [])]
+      .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
+      .slice(0, MAX_AVISOS);
   }
 
   async avisos() {
@@ -163,9 +194,22 @@ export class MockRepositorio implements Repositorio {
     if (!autor.admin) throw new ErroRegra("sem-permissao", "Só administradores publicam no mural.");
     const texto = bruto.replace(/\r\n?/g, "\n").trim();
     if (!texto) throw new ErroRegra("dados-invalidos", "Escreva o aviso.");
-    if (texto.length > MAX_TEXTO_AVISO) throw new ErroRegra("dados-invalidos", `O aviso pode ter no máximo ${MAX_TEXTO_AVISO} caracteres.`);
-    if (this.listaAvisos().length >= MAX_AVISOS) throw new ErroRegra("limite-avisos", `O mural já tem ${MAX_AVISOS} avisos. Apague um para publicar outro.`);
-    const aviso: Aviso = { id: `a_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, texto, autor: autor.nome, criadoEm: new Date().toISOString() };
+    if (texto.length > MAX_TEXTO_AVISO)
+      throw new ErroRegra(
+        "dados-invalidos",
+        `O aviso pode ter no máximo ${MAX_TEXTO_AVISO} caracteres.`,
+      );
+    if (this.listaAvisos().length >= MAX_AVISOS)
+      throw new ErroRegra(
+        "limite-avisos",
+        `O mural já tem ${MAX_AVISOS} avisos. Apague um para publicar outro.`,
+      );
+    const aviso: Aviso = {
+      id: `a_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      texto,
+      autor: autor.nome,
+      criadoEm: new Date().toISOString(),
+    };
     this.banco.avisos = [...(this.banco.avisos ?? []), aviso];
     this.salvar();
     return aviso;
@@ -173,8 +217,10 @@ export class MockRepositorio implements Repositorio {
 
   async apagarAviso(id: string) {
     await esperar(this.latenciaMs / 2);
-    if (!this.autor().admin) throw new ErroRegra("sem-permissao", "Só administradores apagam avisos do mural.");
-    if (!this.banco.avisos?.some((a) => a.id === id)) throw new ErroRegra("sem-datas", "Aviso não encontrado.");
+    if (!this.autor().admin)
+      throw new ErroRegra("sem-permissao", "Só administradores apagam avisos do mural.");
+    if (!this.banco.avisos?.some((a) => a.id === id))
+      throw new ErroRegra("sem-datas", "Aviso não encontrado.");
     this.banco.avisos = this.banco.avisos.filter((a) => a.id !== id);
     this.salvar();
     return this.listaAvisos();
@@ -189,7 +235,8 @@ export class MockRepositorio implements Repositorio {
   async salvarEstoque(itens: ItemEstoque[]) {
     await esperar(this.latenciaMs / 2);
     const validos = validarEstoque(itens);
-    if (!this.autor().admin) throw new ErroRegra("sem-permissao", "Só administradores atualizam o que tem na sala.");
+    if (!this.autor().admin)
+      throw new ErroRegra("sem-permissao", "Só administradores atualizam o que tem na sala.");
     this.banco.estoque = validos;
     this.salvar();
     return validos;
@@ -211,7 +258,9 @@ export class MockRepositorio implements Repositorio {
   }
 
   private listaCalendario(): EventoAcademico[] {
-    return [...(this.banco.calendario ?? eventosAcademicosIniciais())].sort((a, b) => a.data.localeCompare(b.data));
+    return [...(this.banco.calendario ?? eventosAcademicosIniciais())].sort((a, b) =>
+      a.data.localeCompare(b.data),
+    );
   }
 
   async eventosAcademicos() {
@@ -222,7 +271,8 @@ export class MockRepositorio implements Repositorio {
 
   async salvarEventoAcademico(bruto: DadosEventoAcademico) {
     await esperar(this.latenciaMs / 2);
-    if (!this.autor().admin) throw new ErroRegra("sem-permissao", "Só administradores gerenciam o calendário acadêmico.");
+    if (!this.autor().admin)
+      throw new ErroRegra("sem-permissao", "Só administradores gerenciam o calendário acadêmico.");
     const dados = validarEventoAcademico(bruto);
     const atual = [...this.listaCalendario()];
     const atualizadoEm = new Date().toISOString();
@@ -238,7 +288,10 @@ export class MockRepositorio implements Repositorio {
     }
 
     if (atual.length >= MAX_EVENTOS_ACADEMICOS) {
-      throw new ErroRegra("dados-invalidos", `No máximo ${MAX_EVENTOS_ACADEMICOS} atividades no calendário.`);
+      throw new ErroRegra(
+        "dados-invalidos",
+        `No máximo ${MAX_EVENTOS_ACADEMICOS} atividades no calendário.`,
+      );
     }
     const salvo: EventoAcademico = {
       id: `cal_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
@@ -252,7 +305,8 @@ export class MockRepositorio implements Repositorio {
 
   async apagarEventoAcademico(id: string) {
     await esperar(this.latenciaMs / 2);
-    if (!this.autor().admin) throw new ErroRegra("sem-permissao", "Só administradores gerenciam o calendário acadêmico.");
+    if (!this.autor().admin)
+      throw new ErroRegra("sem-permissao", "Só administradores gerenciam o calendário acadêmico.");
     const atual = this.listaCalendario();
     if (!atual.some((e) => e.id === id)) throw new ErroRegra("sem-datas", "Atividade não encontrada.");
     this.banco.calendario = atual.filter((e) => e.id !== id);
@@ -288,7 +342,8 @@ export class MockRepositorio implements Repositorio {
       return salvo;
     }
 
-    if (atual.length >= MAX_ANEXOS) throw new ErroRegra("dados-invalidos", `No máximo ${MAX_ANEXOS} anexos.`);
+    if (atual.length >= MAX_ANEXOS)
+      throw new ErroRegra("dados-invalidos", `No máximo ${MAX_ANEXOS} anexos.`);
     const salvo: Anexo = {
       id: `d_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
       ...dados,
@@ -301,7 +356,8 @@ export class MockRepositorio implements Repositorio {
 
   async apagarAnexo(id: string) {
     await esperar(this.latenciaMs / 2);
-    if (!this.autor().admin) throw new ErroRegra("sem-permissao", "Só administradores gerenciam os anexos.");
+    if (!this.autor().admin)
+      throw new ErroRegra("sem-permissao", "Só administradores gerenciam os anexos.");
     const atual = this.listaAnexos();
     if (!atual.some((a) => a.id === id)) throw new ErroRegra("sem-datas", "Anexo não encontrado.");
     this.banco.anexos = atual.filter((a) => a.id !== id);
@@ -357,7 +413,13 @@ export class MockRepositorio implements Repositorio {
     await esperar(this.latenciaMs);
     const i = this.banco.reservas.findIndex((r) => r.id === id);
     if (i < 0) throw new ErroRegra("sem-datas", "Reserva não encontrada.");
-    const atualizada = cancelarReserva(this.banco.reservas[i], this.autor(), SEMESTRE, this.hoje(), datas);
+    const atualizada = cancelarReserva(
+      this.banco.reservas[i],
+      this.autor(),
+      SEMESTRE,
+      this.hoje(),
+      datas,
+    );
     this.banco.reservas[i] = atualizada;
     this.salvar();
     return atualizada;
