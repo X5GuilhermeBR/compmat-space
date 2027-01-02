@@ -23,11 +23,13 @@ import { PainelBaia } from "../components/PainelBaia"
 import { IconeItem, situacaoEstoque } from "../components/PainelSala"
 import { Planta, type EstadoBaia } from "../components/Planta"
 import { Botao, BotaoAgenda, cx, Dialogo, IconeMais, Segmentado, Spinner, useTelaEstreita, useToast } from "../components/ui"
-import { ModalInscricao } from '../components/ModalInscricao'
+import { ModalInscricao } from "../components/ModalInscricao"
+import { COMPETENCIA_PADRAO, type CompetenciaInscricao, type DisciplinaSelecionada, type VinculoTipo } from "../domain/inscricao"
 
 const DocumentosLazy = lazy(() => import("./Documentos").then((m) => ({ default: m.Documentos })))
 const CalendarioAcademicoLazy = lazy(() => import("./CalendarioAcademico").then((m) => ({ default: m.CalendarioAcademico })))
 const ConvivenciaLazy = lazy(() => import("./Convivencia").then((m) => ({ default: m.Convivencia })))
+const InscricaoDisciplinasLazy = lazy(() => import("./InscricaoDisciplinas").then((m) => ({ default: m.InscricaoDisciplinas })))
 
 interface Selecao {
   data: DataISO
@@ -46,7 +48,15 @@ function lerSecaoUrl(): { secao: SecaoApp; docId: string | null } {
   const p = new URLSearchParams(window.location.search)
   const bruto = p.get("secao")
   const secao: SecaoApp =
-    bruto === "anexos" ? "anexos" : bruto === "calendario" ? "calendario" : bruto === "convivencia" ? "convivencia" : "mapa"
+    bruto === "anexos"
+      ? "anexos"
+      : bruto === "inscricao"
+        ? "inscricao"
+        : bruto === "calendario"
+          ? "calendario"
+          : bruto === "convivencia"
+            ? "convivencia"
+            : "mapa"
   return { secao, docId: secao === "anexos" ? p.get("doc") : null }
 }
 
@@ -63,7 +73,7 @@ function montarQueryString(selecao: Selecao | null, secao: SecaoApp, docId: stri
     p.set("secao", "anexos")
     if (docId) p.set("doc", docId)
     else p.delete("doc")
-  } else if (secao === "calendario" || secao === "convivencia") {
+  } else if (secao === "inscricao" || secao === "calendario" || secao === "convivencia") {
     p.set("secao", secao)
     p.delete("doc")
   } else {
@@ -125,6 +135,13 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
   const [muralAberto, setMuralAberto] = useState(false)
   const [abaSala, setAbaSala] = useState<AbaDialogoSala | null>(null)
   const [inscricaoAberta, setInscricaoAberta] = useState(false)
+  const [competenciaInscricao, setCompetenciaInscricao] = useState<CompetenciaInscricao>(COMPETENCIA_PADRAO)
+  const [vinculoInscricao, setVinculoInscricao] = useState<VinculoTipo>("mestrado")
+  const [disciplinasInscricao, setDisciplinasInscricao] = useState<DisciplinaSelecionada[]>([])
+  const qtdInscricaoAtiva = useMemo(
+    () => disciplinasInscricao.filter((d) => d.competencia === competenciaInscricao).length,
+    [disciplinasInscricao, competenciaInscricao],
+  )
 
   const avisos = useAvisos()
   const estoque = useEstoque()
@@ -169,7 +186,8 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
     plantaAberta ||
     usuariosAbertos ||
     muralAberto ||
-    abaSala !== null
+    abaSala !== null ||
+    inscricaoAberta
 
   // Atalhos de teclado (← e →) no desktop para avançar/voltar dias úteis rapidamente.
   useEffect(() => {
@@ -291,14 +309,41 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
         <MenuLateral
           secao={secao}
           minhaBaia={minhaBaia}
+          qtdInscricao={qtdInscricaoAtiva}
           aoMudarSecao={setSecao}
           aoMinhas={() => setMinhasAbertas(true)}
-          aoInscricao={() => setInscricaoAberta(true)}
         />
 
         <div className={cx("min-w-0 flex-1", secao === "mapa" ? "md:pb-8" : "md:pb-6")}>
           <AnimatePresence mode="wait" initial={false}>
-            {secao === "anexos" ? (
+            {secao === "inscricao" ? (
+              <motion.div
+                key="inscricao"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <Suspense
+                  fallback={
+                    <div className="grid min-h-[50dvh] place-items-center text-suave">
+                      <Spinner />
+                    </div>
+                  }
+                >
+                  <InscricaoDisciplinasLazy
+                    usuario={usuario}
+                    competencia={competenciaInscricao}
+                    aoMudarCompetencia={setCompetenciaInscricao}
+                    disciplinasSelecionadas={disciplinasInscricao}
+                    aoMudarDisciplinas={setDisciplinasInscricao}
+                    vinculoPreferido={vinculoInscricao}
+                    aoMudarVinculoPreferido={setVinculoInscricao}
+                    aoAbrirFormularioPdf={() => setInscricaoAberta(true)}
+                  />
+                </Suspense>
+              </motion.div>
+            ) : secao === "anexos" ? (
               <motion.div
                 key="anexos"
                 initial={{ opacity: 0, y: 4 }}
@@ -578,9 +623,9 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
       <BarraNavegacaoMobile
         secao={secao}
         minhaBaia={minhaBaia}
+        qtdInscricao={qtdInscricaoAtiva}
         aoMudarSecao={setSecao}
         aoMinhas={() => setMinhasAbertas(true)}
-        aoInscricao={() => setInscricaoAberta(true)}
       />
 
       {telaEstreita && (
@@ -645,6 +690,12 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
         aberto={inscricaoAberta}
         aoFechar={() => setInscricaoAberta(false)}
         usuario={usuario}
+        competencia={competenciaInscricao}
+        aoMudarCompetencia={setCompetenciaInscricao}
+        vinculoInicial={vinculoInscricao}
+        aoMudarVinculo={setVinculoInscricao}
+        disciplinasSelecionadas={disciplinasInscricao}
+        aoMudarDisciplinas={setDisciplinasInscricao}
       />
       {usuario.admin && <GerenciarMural aberto={muralAberto} aoFechar={() => setMuralAberto(false)} />}
       {usuario.admin && <GerenciarUsuarios aberto={usuariosAbertos} aoFechar={() => setUsuariosAbertos(false)} usuario={usuario} />}

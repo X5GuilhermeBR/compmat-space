@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from "react"
-import { DISCIPLINAS_COMPMAT } from "../config/disciplinas"
+import { DISCIPLINAS_COMPMAT, METADADOS_COMPETENCIAS } from "../config/disciplinas"
 import {
+    COMPETENCIAS_INSCRICAO,
+    COMPETENCIA_PADRAO,
     MAX_DISCIPLINAS,
-    calcularPeriodoAtual,
+    atendeFiltroNivelNatureza,
     formatarDataHoje,
     formatarTelefone,
     type BolsistaAgencia,
+    type CompetenciaInscricao,
     type DisciplinaSelecionada,
+    type FiltroNaturezaDisciplina,
     type VinculoTipo,
 } from "../domain/inscricao"
 import type { Usuario } from "../domain/tipos"
@@ -21,17 +25,30 @@ export function ModalInscricao({
     aberto,
     aoFechar,
     usuario,
+    competencia = COMPETENCIA_PADRAO,
+    aoMudarCompetencia,
+    vinculoInicial = "mestrado",
+    aoMudarVinculo,
+    disciplinasSelecionadas,
+    aoMudarDisciplinas,
 }: {
     aberto: boolean
     aoFechar: () => void
     usuario: Usuario
+    competencia?: CompetenciaInscricao
+    aoMudarCompetencia?: (nova: CompetenciaInscricao) => void
+    vinculoInicial?: VinculoTipo
+    aoMudarVinculo?: (novo: VinculoTipo) => void
+    disciplinasSelecionadas?: DisciplinaSelecionada[]
+    aoMudarDisciplinas?: (lista: DisciplinaSelecionada[]) => void
 }) {
     const toast = useToast()
     const orientadoresQuery = useOrientadores(aberto)
     const listaOrientadores = orientadoresQuery.data ?? []
 
+    const [competenciaInterna, setCompetenciaInterna] = useState<CompetenciaInscricao>(competencia)
     const [nomeCompleto, setNomeCompleto] = useState(usuario.nome)
-    const [vinculo, setVinculo] = useState<VinculoTipo>("mestrado")
+    const [vinculo, setVinculo] = useState<VinculoTipo>(vinculoInicial)
     const [matricula, setMatricula] = useState("")
     const [telefone, setTelefone] = useState("")
     const [bolsista, setBolsista] = useState(false)
@@ -40,30 +57,46 @@ export function ModalInscricao({
     const [outroEmail, setOutroEmail] = useState("")
     const [orientadorSelecionado, setOrientadorSelecionado] = useState("")
     const [orientadores, setOrientadores] = useState<string[]>([])
-    const [codigoSelecionado, setCodigoSelecionado] = useState("")
-    const [disciplinas, setDisciplinas] = useState<DisciplinaSelecionada[]>([])
+    const [filtroNatureza, setFiltroNatureza] = useState<FiltroNaturezaDisciplina>("todas")
+    const [disciplinasInternas, setDisciplinasInternas] = useState<DisciplinaSelecionada[]>([])
     const [gerando, setGerando] = useState(false)
     const [erro, setErro] = useState<string | null>(null)
 
+    const competenciaAtiva = aoMudarCompetencia ? competencia : competenciaInterna
+    const definirCompetencia = (nova: CompetenciaInscricao) => {
+        if (aoMudarCompetencia) aoMudarCompetencia(nova)
+        else setCompetenciaInterna(nova)
+    }
+
+    const todasSelecionadas = disciplinasSelecionadas ?? disciplinasInternas
+    const definirTodasSelecionadas = (novaLista: DisciplinaSelecionada[]) => {
+        if (aoMudarDisciplinas) aoMudarDisciplinas(novaLista)
+        else setDisciplinasInternas(novaLista)
+    }
+
+    const disciplinas = useMemo(
+        () => todasSelecionadas.filter((d) => d.competencia === competenciaAtiva),
+        [todasSelecionadas, competenciaAtiva],
+    )
+
     const dataDocumento = useMemo(() => formatarDataHoje(), [aberto])
-    const periodo = useMemo(() => calcularPeriodoAtual(), [aberto])
 
     useEffect(() => {
-        if (!aberto) return
         setNomeCompleto(usuario.nome)
-        setVinculo("mestrado")
-        setMatricula("")
-        setTelefone("")
-        setBolsista(false)
-        setAgencia(undefined)
-        setModoEmail("gmail")
-        setOutroEmail("")
-        setOrientadorSelecionado("")
-        setOrientadores([])
-        setCodigoSelecionado("")
-        setDisciplinas([])
-        setErro(null)
-    }, [aberto, usuario.nome])
+    }, [usuario.nome, usuario.email])
+
+    useEffect(() => {
+        setVinculo(vinculoInicial)
+    }, [vinculoInicial])
+
+    useEffect(() => {
+        if (aberto) setErro(null)
+    }, [aberto])
+
+    const mudarVinculo = (novo: VinculoTipo) => {
+        setVinculo(novo)
+        aoMudarVinculo?.(novo)
+    }
 
     const emailFinal = modoEmail === "gmail" ? usuario.email : outroEmail.trim()
     const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailFinal)
@@ -73,9 +106,10 @@ export function ModalInscricao({
         [listaOrientadores, orientadores],
     )
 
-    const adicionarOrientador = () => {
-        if (!orientadorSelecionado || orientadores.length >= 2) return
-        setOrientadores((atual) => [...atual, orientadorSelecionado])
+    const adicionarOrientador = (valor?: string) => {
+        const alvo = valor ?? orientadorSelecionado
+        if (!alvo || orientadores.length >= 2 || orientadores.includes(alvo)) return
+        setOrientadores((atual) => [...atual, alvo])
         setOrientadorSelecionado("")
     }
 
@@ -84,29 +118,47 @@ export function ModalInscricao({
     }
 
     const opcoesDisponiveis = useMemo(
-        () => DISCIPLINAS_COMPMAT.filter((d) => !disciplinas.some((sel) => sel.codigo === d.codigo)),
-        [disciplinas],
+        () =>
+            DISCIPLINAS_COMPMAT.filter(
+                (d) =>
+                    d.competencia === competenciaAtiva &&
+                    atendeFiltroNivelNatureza(d, vinculo, filtroNatureza) &&
+                    !disciplinas.some((sel) => sel.codigo === d.codigo),
+            ),
+        [competenciaAtiva, vinculo, filtroNatureza, disciplinas],
     )
 
-    const adicionarDisciplina = () => {
-        if (!codigoSelecionado || disciplinas.length >= MAX_DISCIPLINAS) return
-        const item = DISCIPLINAS_COMPMAT.find((d) => d.codigo === codigoSelecionado)
+    const selecionarDisciplinaAutomaticamente = (codigo: string) => {
+        if (!codigo || disciplinas.length >= MAX_DISCIPLINAS) return
+        const item = DISCIPLINAS_COMPMAT.find(
+            (d) => d.competencia === competenciaAtiva && d.codigo === codigo,
+        )
         if (!item) return
-        setDisciplinas((atual) => [...atual, { ...item, aproveitamento: false }])
-        setCodigoSelecionado("")
+        definirTodasSelecionadas([...todasSelecionadas, { ...item, aproveitamento: false }])
     }
 
     const removerDisciplina = (codigo: string) => {
-        setDisciplinas((atual) => atual.filter((d) => d.codigo !== codigo))
-    }
-
-    const alternarAproveitamento = (codigo: string, valor: boolean) => {
-        setDisciplinas((atual) =>
-            atual.map((d) => (d.codigo === codigo ? { ...d, aproveitamento: valor } : d)),
+        definirTodasSelecionadas(
+            todasSelecionadas.filter(
+                (d) => !(d.competencia === competenciaAtiva && d.codigo === codigo),
+            ),
         )
     }
 
+    const alternarAproveitamento = (codigo: string, valor: boolean) => {
+        definirTodasSelecionadas(
+            todasSelecionadas.map((d) =>
+                d.competencia === competenciaAtiva && d.codigo === codigo
+                    ? { ...d, aproveitamento: valor }
+                    : d,
+            ),
+        )
+    }
+
+    const metaComp = METADADOS_COMPETENCIAS[competenciaAtiva]
+
     const formularioValido =
+        metaComp.disponivel &&
         nomeCompleto.trim().length > 2 &&
         matricula.length === 7 &&
         telefone.replace(/\D/g, "").length >= 10 &&
@@ -131,7 +183,7 @@ export function ModalInscricao({
                 orientadores: orientadores.join(" / "),
                 disciplinas,
                 dataDocumento,
-                periodo,
+                periodo: competenciaAtiva,
             })
             toast("Formulário de inscrição gerado com sucesso", "sucesso")
             aoFechar()
@@ -150,13 +202,13 @@ export function ModalInscricao({
             titulo="Inscrição em disciplinas"
             subtitulo={
                 <span className="text-xs text-suave">
-                    Período {periodo} · Emitido em {dataDocumento} (dados não são salvos no servidor)
+                    Competência {competenciaAtiva} · Emitido em {dataDocumento} (dados não são salvos no servidor)
                 </span>
             }
             rodape={
                 <div className="flex items-center justify-between gap-3">
                     <Botao variante="fantasma" onClick={aoFechar}>
-                        Cancelar
+                        Voltar às disciplinas
                     </Botao>
                     <Botao variante="primario" disabled={!formularioValido} carregando={gerando} onClick={gerarDocumento}>
                         Gerar Documento
@@ -166,6 +218,26 @@ export function ModalInscricao({
         >
             <div className="space-y-4 pt-2">
                 {erro && <Alerta tipo="erro">{erro}</Alerta>}
+
+                <Campo rotulo="Competência da inscrição">
+                    <Segmentado
+                        id="competencia-inscricao-modal"
+                        valor={competenciaAtiva}
+                        aoMudar={definirCompetencia}
+                        opcoes={COMPETENCIAS_INSCRICAO.map((c) => ({
+                            valor: c,
+                            rotulo: METADADOS_COMPETENCIAS[c].disponivel ? c : `${c} (em breve)`,
+                        }))}
+                    />
+                </Campo>
+
+                {!metaComp.disponivel && (
+                    <Alerta tipo="aviso">
+                        Ainda não há disciplinas publicadas pelo PPG-COMPMAT para{" "}
+                        <strong>{competenciaAtiva}</strong>. Selecione <strong>2026/2</strong> para
+                        preencher o formulário PDF.
+                    </Alerta>
+                )}
 
                 <Campo rotulo="Nome completo" dica="Pré-preenchido com sua conta. Edite se precisar completar.">
                     <input
@@ -181,7 +253,7 @@ export function ModalInscricao({
                         <Segmentado
                             id="vinculo-inscricao"
                             valor={vinculo}
-                            aoMudar={setVinculo}
+                            aoMudar={mudarVinculo}
                             opcoes={[
                                 { valor: "mestrado", rotulo: "Mestrado" },
                                 { valor: "doutorado", rotulo: "Doutorado" },
@@ -263,6 +335,7 @@ export function ModalInscricao({
                     {bolsista && (
                         <Campo rotulo="Agência de fomento">
                             <select
+                                aria-label="Agência de fomento"
                                 className={cx(classeInput, "cursor-pointer appearance-auto")}
                                 value={agencia ?? ""}
                                 onChange={(e) => setAgencia((e.target.value || undefined) as BolsistaAgencia | undefined)}
@@ -277,17 +350,21 @@ export function ModalInscricao({
 
                 <Campo
                     rotulo={`Orientador(es) (${orientadores.length}/2)`}
-                    dica="Caso tenha dois orientadores, adicione ambos."
+                    dica="Selecione para adicionar (caso tenha dois orientadores, selecione ambos)."
                 >
                     {orientadoresQuery.isLoading ? (
                         <div className={cx(classeInput, "flex items-center text-suave")}>Carregando…</div>
                     ) : (
                         <div className="flex gap-2">
                             <select
+                                aria-label="Selecionar orientador"
                                 className={cx(classeInput, "flex-1 cursor-pointer appearance-auto")}
                                 value={orientadorSelecionado}
                                 disabled={orientadores.length >= 2}
-                                onChange={(e) => setOrientadorSelecionado(e.target.value)}
+                                onChange={(e) => {
+                                    const val = e.target.value
+                                    if (val) adicionarOrientador(val)
+                                }}
                             >
                                 <option value="">Selecione um orientador...</option>
                                 {orientadoresDisponiveis.map((o) => (
@@ -296,13 +373,6 @@ export function ModalInscricao({
                                     </option>
                                 ))}
                             </select>
-                            <Botao
-                                variante="secundario"
-                                disabled={!orientadorSelecionado || orientadores.length >= 2}
-                                onClick={adicionarOrientador}
-                            >
-                                Adicionar
-                            </Botao>
                         </div>
                     )}
 
@@ -328,66 +398,101 @@ export function ModalInscricao({
                 </Campo>
 
                 <Campo
-                    rotulo={`Disciplinas (${disciplinas.length}/${MAX_DISCIPLINAS})`}
-                    dica="Selecione uma disciplina e clique em Adicionar. Aproveitamento inicia como Não."
+                    rotulo={`Disciplinas no PDF (${disciplinas.length}/${MAX_DISCIPLINAS})`}
+                    dica="Ao selecionar uma disciplina abaixo (ou na tela de Inscrição), ela preenche o PDF automaticamente."
                 >
-                    <div className="flex gap-2">
-                        <select
-                            className={cx(classeInput, "flex-1 cursor-pointer appearance-auto")}
-                            value={codigoSelecionado}
-                            disabled={disciplinas.length >= MAX_DISCIPLINAS}
-                            onChange={(e) => setCodigoSelecionado(e.target.value)}
-                        >
-                            <option value="">Selecione uma disciplina...</option>
-                            {opcoesDisponiveis.map((d) => (
-                                <option key={d.codigo} value={d.codigo}>
-                                    {d.codigo} — {d.nome}
+                    {metaComp.disponivel && (
+                        <div className="space-y-2">
+                            <div className="flex flex-wrap gap-1">
+                                {(
+                                    [
+                                        { valor: "todas", rotulo: "Todas" },
+                                        { valor: "obrigatoria", rotulo: `Obrigatórias (${vinculo === "mestrado" ? "Mestrado" : "Doutorado"})` },
+                                        { valor: "eletiva", rotulo: `Eletivas (${vinculo === "mestrado" ? "Mestrado" : "Doutorado"})` },
+                                        { valor: "atividade", rotulo: "Atividades" },
+                                    ] as const
+                                ).map((f) => (
+                                    <button
+                                        key={f.valor}
+                                        type="button"
+                                        onClick={() => setFiltroNatureza(f.valor)}
+                                        className={cx(
+                                            "cursor-pointer rounded-full border px-2.5 py-0.5 text-xs font-medium transition",
+                                            filtroNatureza === f.valor
+                                                ? "border-destaque/35 bg-destaque-suave text-destaque"
+                                                : "border-borda bg-surface text-suave hover:text-texto",
+                                        )}
+                                    >
+                                        {f.rotulo}
+                                    </button>
+                                ))}
+                            </div>
+
+                            <select
+                                aria-label="Adicionar disciplina ao PDF"
+                                className={cx(classeInput, "cursor-pointer appearance-auto")}
+                                value=""
+                                disabled={disciplinas.length >= MAX_DISCIPLINAS || opcoesDisponiveis.length === 0}
+                                onChange={(e) => selecionarDisciplinaAutomaticamente(e.target.value)}
+                            >
+                                <option value="">
+                                    {disciplinas.length >= MAX_DISCIPLINAS
+                                        ? "Limite de 7 disciplinas atingido"
+                                        : "Selecione uma disciplina para adicionar automaticamente…"}
                                 </option>
-                            ))}
-                        </select>
-                        <Botao
-                            variante="secundario"
-                            disabled={!codigoSelecionado || disciplinas.length >= MAX_DISCIPLINAS}
-                            onClick={adicionarDisciplina}
-                        >
-                            Adicionar
-                        </Botao>
-                    </div>
+                                {opcoesDisponiveis.map((d) => (
+                                    <option key={d.codigo} value={d.codigo}>
+                                        {d.nome} · Sala {d.sala} ({d.turno} · {d.docente})
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
 
                     {disciplinas.length > 0 && (
                         <div className="mt-3 space-y-2">
                             {disciplinas.map((d) => (
                                 <div
                                     key={d.codigo}
-                                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borda bg-surface-2/60 px-3 py-2 text-sm"
+                                    className="rounded-xl border border-borda bg-surface-2/60 px-3 py-2.5 text-sm"
                                 >
-                                    <div className="min-w-0 flex-1">
-                                        <span className="font-semibold tabular-nums">{d.codigo}</span>
-                                        <span className="mx-1.5 text-suave">·</span>
-                                        <span className="truncate">{d.nome}</span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-xs text-suave">Aproveit.:</span>
-                                        <button
-                                            type="button"
-                                            onClick={() => alternarAproveitamento(d.codigo, !d.aproveitamento)}
-                                            className={cx(
-                                                "cursor-pointer rounded-lg px-2 py-0.5 text-xs font-semibold transition",
-                                                d.aproveitamento
-                                                    ? "bg-destaque-suave text-destaque"
-                                                    : "bg-surface text-suave ring-1 ring-borda hover:text-texto",
-                                            )}
-                                        >
-                                            {d.aproveitamento ? "Sim" : "Não"}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            aria-label={`Remover ${d.codigo}`}
-                                            onClick={() => removerDisciplina(d.codigo)}
-                                            className="cursor-pointer rounded-lg px-1.5 py-0.5 text-xs text-perigo hover:bg-perigo-suave"
-                                        >
-                                            Remover
-                                        </button>
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="font-semibold leading-snug text-texto">
+                                                {d.nome}
+                                            </div>
+                                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-suave">
+                                                <span className="font-mono font-semibold">{d.codigo}</span>
+                                                <span>·</span>
+                                                <span>Sala {d.sala}</span>
+                                                <span>·</span>
+                                                <span>{d.turno} ({d.horario})</span>
+                                                <span>·</span>
+                                                <span>Prof. {d.docente}</span>
+                                            </div>
+                                        </div>
+                                        <div className="flex shrink-0 items-center gap-1.5">
+                                            <button
+                                                type="button"
+                                                onClick={() => alternarAproveitamento(d.codigo, !d.aproveitamento)}
+                                                className={cx(
+                                                    "cursor-pointer rounded-lg px-2 py-0.5 text-xs font-semibold transition",
+                                                    d.aproveitamento
+                                                        ? "bg-destaque-suave text-destaque"
+                                                        : "bg-surface text-suave ring-1 ring-borda hover:text-texto",
+                                                )}
+                                            >
+                                                Aproveit.: {d.aproveitamento ? "Sim" : "Não"}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                aria-label={`Remover ${d.codigo}`}
+                                                onClick={() => removerDisciplina(d.codigo)}
+                                                className="cursor-pointer rounded-lg px-1.5 py-0.5 text-xs text-perigo hover:bg-perigo-suave"
+                                            >
+                                                Remover
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             ))}
@@ -397,4 +502,4 @@ export function ModalInscricao({
             </div>
         </Dialogo>
     )
-}   
+}

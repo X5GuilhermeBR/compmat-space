@@ -10,7 +10,7 @@ import type { AbaDialogoSala } from "./DialogoSala"
 import { IconePix } from "./PainelSala"
 import { Avatar, Botao, cx, Logo, useTema, type Tema } from "./ui"
 
-export type SecaoApp = "mapa" | "calendario" | "anexos" | "convivencia"
+export type SecaoApp = "mapa" | "inscricao" | "calendario" | "anexos" | "convivencia"
 
 export function Cabecalho({
   usuario,
@@ -93,21 +93,35 @@ export function Cabecalho({
 export function MenuLateral({
   secao,
   minhaBaia,
+  qtdInscricao = 0,
   aoMudarSecao,
   aoMinhas,
-  aoInscricao,
 }: {
   secao: SecaoApp
   minhaBaia: number | null
+  qtdInscricao?: number
   aoMudarSecao: (s: SecaoApp) => void
   aoMinhas: () => void
-  aoInscricao: () => void
 }) {
   return (
     <aside className="hidden min-h-[calc(100dvh-4rem)] w-56 shrink-0 border-r border-borda bg-surface/50 md:block lg:w-60">
       <nav aria-label="Navegação principal" className="sticky top-16 flex flex-col gap-1 p-3">
         <ItemLateral ativo={secao === "mapa"} onClick={() => aoMudarSecao("mapa")} icone={<IconeInicio className="size-4" />}>
           Início
+        </ItemLateral>
+        <ItemLateral
+          ativo={secao === "inscricao"}
+          onClick={() => aoMudarSecao("inscricao")}
+          icone={<IconeInscricaoDisciplinas className="size-4" />}
+          extra={
+            qtdInscricao > 0 ? (
+              <span className="ml-auto rounded-full bg-destaque-suave px-2 py-0.5 text-[11px] font-semibold text-destaque tabular-nums">
+                {qtdInscricao}
+              </span>
+            ) : null
+          }
+        >
+          Inscrição
         </ItemLateral>
         <ItemLateral ativo={secao === "anexos"} onClick={() => aoMudarSecao("anexos")} icone={<IconeAnexoMobile className="size-4" />}>
           Anexos
@@ -135,9 +149,6 @@ export function MenuLateral({
           }
         >
           Reservas
-        </ItemLateral>
-        <ItemLateral ativo={false} onClick={aoInscricao} icone={<IconeAnexoMobile className="size-4" />}>
-          Inscrição
         </ItemLateral>
       </nav>
     </aside>
@@ -181,28 +192,36 @@ function ItemLateral({
   )
 }
 
-/** Barra inferior fixa para celulares (< 768px): mesmos 6 itens do menu lateral. */
+/** Barra inferior fixa para celulares (< 768px): mesmos 5 itens do menu lateral. */
 export function BarraNavegacaoMobile({
   secao,
   minhaBaia,
+  qtdInscricao = 0,
   aoMudarSecao,
   aoMinhas,
-  aoInscricao, // <-- nova prop
 }: {
   secao: SecaoApp
   minhaBaia: number | null
+  qtdInscricao?: number
   aoMudarSecao: (s: SecaoApp) => void
   aoMinhas: () => void
-  aoInscricao: () => void // <-- nova prop
 }) {
   return (
     <nav
       aria-label="Navegação rápida"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-borda bg-surface/92 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-borda bg-surface/92 px-1.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
     >
-      <div className="mx-auto grid max-w-md grid-cols-5 gap-0.5 py-1">
+      <div className="mx-auto grid max-w-md grid-cols-6 gap-0.5 py-1">
         <ItemBarraMobile ativo={secao === "mapa"} rotulo="Início" onClick={() => aoMudarSecao("mapa")}>
           <IconeInicio className="size-4" />
+        </ItemBarraMobile>
+        <ItemBarraMobile
+          ativo={secao === "inscricao"}
+          rotulo="Inscrição"
+          destaquePonto={qtdInscricao > 0}
+          onClick={() => aoMudarSecao("inscricao")}
+        >
+          <IconeInscricaoDisciplinas className="size-4" />
         </ItemBarraMobile>
         <ItemBarraMobile ativo={secao === "anexos"} rotulo="Anexos" onClick={() => aoMudarSecao("anexos")}>
           <IconeAnexoMobile className="size-4" />
@@ -210,8 +229,8 @@ export function BarraNavegacaoMobile({
         <ItemBarraMobile ativo={secao === "calendario"} rotulo="Calendário" onClick={() => aoMudarSecao("calendario")}>
           <IconeCalendarioAcademico className="size-4" />
         </ItemBarraMobile>
-        <ItemBarraMobile ativo={false} rotulo="Inscrição" onClick={aoInscricao}>
-          <IconeAnexoMobile className="size-4" />
+        <ItemBarraMobile ativo={secao === "convivencia"} rotulo="Conviv." onClick={() => aoMudarSecao("convivencia")}>
+          <IconeConvivencia className="size-4" />
         </ItemBarraMobile>
         <ItemBarraMobile
           ativo={false}
@@ -499,6 +518,16 @@ function IconeAnexoMobile({ className = "size-4" }: { className?: string }) {
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" />
       <path d="M14 3v6h6M8 13h8M8 17h5" />
+    </svg>
+  )
+}
+
+function IconeInscricaoDisciplinas({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M22 10 12 5 2 10l10 5 10-5Z" />
+      <path d="M6 12.5V17c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5" />
+      <path d="M20 11v6" />
     </svg>
   )
 }
