@@ -580,6 +580,7 @@ export function Mapa({ usuario }: { usuario: Usuario }) {
         minhaBaia={minhaBaia}
         aoMudarSecao={setSecao}
         aoMinhas={() => setMinhasAbertas(true)}
+        aoInscricao={() => setInscricaoAberta(true)}
       />
 
       {telaEstreita && (
