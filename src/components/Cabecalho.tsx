@@ -181,17 +181,19 @@ function ItemLateral({
   )
 }
 
-/** Barra inferior fixa para celulares (< 768px): mesmos 5 itens do menu lateral. */
+/** Barra inferior fixa para celulares (< 768px): mesmos 6 itens do menu lateral. */
 export function BarraNavegacaoMobile({
   secao,
   minhaBaia,
   aoMudarSecao,
   aoMinhas,
+  aoInscricao, // <-- nova prop
 }: {
   secao: SecaoApp
   minhaBaia: number | null
   aoMudarSecao: (s: SecaoApp) => void
   aoMinhas: () => void
+  aoInscricao: () => void // <-- nova prop
 }) {
   return (
     <nav
@@ -208,8 +210,8 @@ export function BarraNavegacaoMobile({
         <ItemBarraMobile ativo={secao === "calendario"} rotulo="Calendário" onClick={() => aoMudarSecao("calendario")}>
           <IconeCalendarioAcademico className="size-4" />
         </ItemBarraMobile>
-        <ItemBarraMobile ativo={secao === "convivencia"} rotulo="Convivência" onClick={() => aoMudarSecao("convivencia")}>
-          <IconeConvivencia className="size-4" />
+        <ItemBarraMobile ativo={false} rotulo="Inscrição" onClick={aoInscricao}>
+          <IconeAnexoMobile className="size-4" />
         </ItemBarraMobile>
         <ItemBarraMobile
           ativo={false}
