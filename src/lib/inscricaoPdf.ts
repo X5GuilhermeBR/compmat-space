@@ -82,7 +82,13 @@ export async function preencherPdfInscricaoBytes(dados: FormularioInscricaoData)
   };
 
   // Cabeçalho
-  draw(dados.nomeCompleto, PDF_COORDS.nomeCompleto.x, PDF_COORDS.nomeCompleto.y, 11.5, PDF_COORDS.nomeCompleto.maxWidth);
+  draw(
+    dados.nomeCompleto,
+    PDF_COORDS.nomeCompleto.x,
+    PDF_COORDS.nomeCompleto.y,
+    11.5,
+    PDF_COORDS.nomeCompleto.maxWidth,
+  );
   draw(dados.periodo, PDF_COORDS.periodo.x, PDF_COORDS.periodo.y, 11.5, PDF_COORDS.periodo.maxWidth);
 
   const v = PDF_COORDS.vinculo[dados.vinculo];
@@ -98,10 +104,21 @@ export async function preencherPdfInscricaoBytes(dados: FormularioInscricaoData)
   // Telefone, e-mail e orientadores
   draw(dados.telefone, PDF_COORDS.telefone.x, PDF_COORDS.telefone.y);
   draw(dados.email, PDF_COORDS.email.x, PDF_COORDS.email.y, 11.5, PDF_COORDS.email.maxWidth);
-  draw(dados.orientadores, PDF_COORDS.orientadores.x, PDF_COORDS.orientadores.y, 10.5, PDF_COORDS.orientadores.maxWidth);
+  draw(
+    dados.orientadores,
+    PDF_COORDS.orientadores.x,
+    PDF_COORDS.orientadores.y,
+    10.5,
+    PDF_COORDS.orientadores.maxWidth,
+  );
 
   // Bolsista / Agência
-  draw("X", dados.bolsista ? PDF_COORDS.bolsista.simX : PDF_COORDS.bolsista.naoX, PDF_COORDS.bolsista.y, 10.5);
+  draw(
+    "X",
+    dados.bolsista ? PDF_COORDS.bolsista.simX : PDF_COORDS.bolsista.naoX,
+    PDF_COORDS.bolsista.y,
+    10.5,
+  );
   if (dados.bolsista && dados.agencia === "CAPES") {
     draw("X", PDF_COORDS.bolsista.capesX, PDF_COORDS.bolsista.y, 10.5);
   }

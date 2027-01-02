@@ -10,10 +10,18 @@ export function dentroDoSemestre(semestre: Semestre, data: DataISO) {
 }
 
 export function ehDiaLetivo(semestre: Semestre, data: DataISO): boolean {
-  return dentroDoSemestre(semestre, data) && semestre.diasLetivos.includes(diaSemana(data)) && !feriadoEm(semestre, data);
+  return (
+    dentroDoSemestre(semestre, data) &&
+    semestre.diasLetivos.includes(diaSemana(data)) &&
+    !feriadoEm(semestre, data)
+  );
 }
 
-export function diasLetivos(semestre: Semestre, inicio: DataISO = semestre.inicio, fim: DataISO = semestre.fim): DataISO[] {
+export function diasLetivos(
+  semestre: Semestre,
+  inicio: DataISO = semestre.inicio,
+  fim: DataISO = semestre.fim,
+): DataISO[] {
   const de = inicio < semestre.inicio ? semestre.inicio : inicio;
   const ate = fim > semestre.fim ? semestre.fim : fim;
   return [...intervaloDeDatas(de, ate)].filter((d) => ehDiaLetivo(semestre, d));
@@ -26,7 +34,8 @@ export function proximoDiaLetivo(semestre: Semestre, aPartirDe: DataISO): DataIS
 }
 
 export function ultimoDiaLetivo(semestre: Semestre): DataISO {
-  for (let d = semestre.fim; d >= semestre.inicio; d = somarDias(d, -1)) if (ehDiaLetivo(semestre, d)) return d;
+  for (let d = semestre.fim; d >= semestre.inicio; d = somarDias(d, -1))
+    if (ehDiaLetivo(semestre, d)) return d;
   return semestre.inicio;
 }
 
@@ -56,17 +65,29 @@ export function momentoPadrao(semestre: Semestre, agora: Date): Momento {
   const base = { hoje, minutos, turnoAtual };
 
   if (hoje < semestre.inicio) {
-    return { ...base, data: proximoDiaLetivo(semestre, semestre.inicio)!, turno: "manha", situacao: "antes-semestre" };
+    return {
+      ...base,
+      data: proximoDiaLetivo(semestre, semestre.inicio)!,
+      turno: "manha",
+      situacao: "antes-semestre",
+    };
   }
   if (hoje > semestre.fim) {
     return { ...base, data: ultimoDiaLetivo(semestre), turno: "manha", situacao: "apos-semestre" };
   }
   if (ehDiaLetivo(semestre, hoje)) {
     if (turnoAtual) return { ...base, data: hoje, turno: turnoAtual, situacao: "agora" };
-    if (minutos < TURNO_INFO.manha.inicio) return { ...base, data: hoje, turno: "manha", situacao: "fora-horario" };
+    if (minutos < TURNO_INFO.manha.inicio)
+      return { ...base, data: hoje, turno: "manha", situacao: "fora-horario" };
   }
 
   const proximo = proximoDiaLetivo(semestre, somarDias(hoje, 1));
-  if (!proximo) return { ...base, data: ultimoDiaLetivo(semestre), turno: "noite", situacao: "apos-semestre" };
-  return { ...base, data: proximo, turno: "manha", situacao: ehDiaLetivo(semestre, hoje) ? "fora-horario" : "sem-expediente" };
+  if (!proximo)
+    return { ...base, data: ultimoDiaLetivo(semestre), turno: "noite", situacao: "apos-semestre" };
+  return {
+    ...base,
+    data: proximo,
+    turno: "manha",
+    situacao: ehDiaLetivo(semestre, hoje) ? "fora-horario" : "sem-expediente",
+  };
 }

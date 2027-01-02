@@ -25,7 +25,7 @@ export interface DisciplinaCatalogo {
   diasHorarioCodigo?: string;
   sala: string;
   observacao?: string;
-  /** Slots no formato `<dia>-<tempo>` (ex.: `2-T3`) para alerta de choque de horário. */
+  /** Slots opcionais no formato `<dia>-<tempo>`; quando omitido, derivado de `diasHorarioCodigo`. */
   temposUerj?: string[];
 }
 
@@ -49,14 +49,61 @@ export interface FormularioInscricaoData {
 
 export const MAX_DISCIPLINAS = 7;
 
-export function formatarDataHoje(data = new Date()): string {
+const ORDEM_TEMPOS_UERJ = [
+  "M1",
+  "M2",
+  "M3",
+  "M4",
+  "M5",
+  "M6",
+  "T1",
+  "T2",
+  "T3",
+  "T4",
+  "T5",
+  "T6",
+  "N1",
+  "N2",
+  "N3",
+  "N4",
+  "N5",
+  "N6",
+] as const;
+
+/**
+ * Converte códigos de horário UERJ (ex.: `"2ª e 4ª T3-T4"`, `"5ª T5-N2"`)
+ * na lista individual de slots `<dia>-<tempo>` para verificação de choques.
+ */
+export function extrairTemposUerj(diasHorarioCodigo?: string): string[] {
+  if (!diasHorarioCodigo) return [];
+  const dias = Array.from(diasHorarioCodigo.matchAll(/([2-7])ª/g), (m) => m[1]);
+  const intervalo = diasHorarioCodigo.match(/\b([MTN][1-6])(?:\s*-\s*([MTN][1-6]))?\b/i);
+  if (dias.length === 0 || !intervalo) return [];
+
+  const inicio = intervalo[1].toUpperCase() as (typeof ORDEM_TEMPOS_UERJ)[number];
+  const fim = (intervalo[2] ?? intervalo[1]).toUpperCase() as (typeof ORDEM_TEMPOS_UERJ)[number];
+  const idxIni = ORDEM_TEMPOS_UERJ.indexOf(inicio);
+  const idxFim = ORDEM_TEMPOS_UERJ.indexOf(fim);
+  if (idxIni < 0 || idxFim < idxIni) return [];
+
+  const tempos = ORDEM_TEMPOS_UERJ.slice(idxIni, idxFim + 1);
+  const slots: string[] = [];
+  for (const dia of dias) {
+    for (const tempo of tempos) {
+      slots.push(`${dia}-${tempo}`);
+    }
+  }
+  return slots;
+}
+
+export function formatarDataHoje(data: Date): string {
   const dia = String(data.getDate()).padStart(2, "0");
   const mes = String(data.getMonth() + 1).padStart(2, "0");
   const ano = data.getFullYear();
   return `${dia}/${mes}/${ano}`;
 }
 
-export function calcularPeriodoAtual(data = new Date()): string {
+export function calcularPeriodoAtual(data: Date): string {
   const ano = data.getFullYear();
   const semestre = data.getMonth() < 6 ? 1 : 2;
   return `${ano}/${semestre}`;
@@ -93,7 +140,6 @@ export function atendeFiltroNivelNatureza(
     if (disc.doutorado === null) return false;
     return natureza === "todas" || disc.doutorado === natureza;
   }
-  // nivel === "todos"
   if (natureza === "todas") return true;
   return disc.mestrado === natureza || disc.doutorado === natureza;
 }
@@ -137,24 +183,29 @@ export function filtrarDisciplinasCatalogo(
   });
 }
 
+function slotsDisciplina(disc: DisciplinaCatalogo): string[] {
+  return disc.temposUerj ?? extrairTemposUerj(disc.diasHorarioCodigo);
+}
+
 /**
  * Detecta choques de horário entre disciplinas selecionadas (ignorando aquelas marcadas
  * como aproveitamento de estudos, já cursadas anteriormente).
  */
-export function detectarConflitosHorario(
-  selecionadas: DisciplinaSelecionada[],
-): Map<string, string[]> {
+export function detectarConflitosHorario(selecionadas: DisciplinaSelecionada[]): Map<string, string[]> {
   const conflitos = new Map<string, string[]>();
-  const ativas = selecionadas.filter((d) => !d.aproveitamento && d.temposUerj && d.temposUerj.length > 0);
+  const ativas = selecionadas
+    .filter((d) => !d.aproveitamento)
+    .map((d) => ({ disc: d, slots: slotsDisciplina(d) }))
+    .filter((item) => item.slots.length > 0);
 
   for (let i = 0; i < ativas.length; i++) {
     for (let j = i + 1; j < ativas.length; j++) {
       const a = ativas[i];
       const b = ativas[j];
-      const sobrepoe = a.temposUerj!.some((slot) => b.temposUerj!.includes(slot));
+      const sobrepoe = a.slots.some((slot) => b.slots.includes(slot));
       if (sobrepoe) {
-        conflitos.set(a.codigo, [...(conflitos.get(a.codigo) ?? []), b.nome]);
-        conflitos.set(b.codigo, [...(conflitos.get(b.codigo) ?? []), a.nome]);
+        conflitos.set(a.disc.codigo, [...(conflitos.get(a.disc.codigo) ?? []), b.disc.nome]);
+        conflitos.set(b.disc.codigo, [...(conflitos.get(b.disc.codigo) ?? []), a.disc.nome]);
       }
     }
   }

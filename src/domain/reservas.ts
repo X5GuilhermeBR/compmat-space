@@ -1,6 +1,14 @@
 import { diasLetivos, ehDiaLetivo } from "./calendario";
 import { diaSemana, formatarDataCurta } from "./datas";
-import { DIA_SEMANA_CURTO, TURNO_INFO, type DataISO, type Regra, type Reserva, type Semestre, type Turno } from "./tipos";
+import {
+  DIA_SEMANA_CURTO,
+  TURNO_INFO,
+  type DataISO,
+  type Regra,
+  type Reserva,
+  type Semestre,
+  type Turno,
+} from "./tipos";
 
 /** Dias letivos que uma regra cobre, ordenados e sem repetição. */
 export function expandirRegra(regra: Regra, semestre: Semestre): DataISO[] {
@@ -12,7 +20,9 @@ export function expandirRegra(regra: Regra, semestre: Semestre): DataISO[] {
     case "periodo":
       return diasLetivos(semestre, regra.inicio, regra.fim);
     case "semana":
-      return diasLetivos(semestre, regra.inicio, regra.fim).filter((d) => regra.diasSemana.includes(diaSemana(d)));
+      return diasLetivos(semestre, regra.inicio, regra.fim).filter((d) =>
+        regra.diasSemana.includes(diaSemana(d)),
+      );
     case "intervalo": {
       const passo = Math.max(1, Math.floor(regra.intervalo));
       return diasLetivos(semestre, regra.inicio, regra.fim).filter((_, i) => i % passo === 0);
@@ -26,12 +36,26 @@ export function datasDaReserva(reserva: Reserva, semestre: Semestre): DataISO[] 
   return expandirRegra(reserva.regra, semestre).filter((d) => !excecoes.has(d));
 }
 
-export function reservaCobre(reserva: Reserva, semestre: Semestre, data: DataISO, turno: Turno): boolean {
-  return reserva.status === "ativa" && reserva.turnos.includes(turno) && datasDaReserva(reserva, semestre).includes(data);
+export function reservaCobre(
+  reserva: Reserva,
+  semestre: Semestre,
+  data: DataISO,
+  turno: Turno,
+): boolean {
+  return (
+    reserva.status === "ativa" &&
+    reserva.turnos.includes(turno) &&
+    datasDaReserva(reserva, semestre).includes(data)
+  );
 }
 
 /** Quem ocupa cada baia numa data e turno. */
-export function ocupacaoEm(reservas: Reserva[], semestre: Semestre, data: DataISO, turno: Turno): Map<number, Reserva> {
+export function ocupacaoEm(
+  reservas: Reserva[],
+  semestre: Semestre,
+  data: DataISO,
+  turno: Turno,
+): Map<number, Reserva> {
   const mapa = new Map<number, Reserva>();
   for (const r of reservas) if (reservaCobre(r, semestre, data, turno)) mapa.set(r.baia, r);
   return mapa;
@@ -66,13 +90,25 @@ export function datasFuturas(reserva: Reserva, semestre: Semestre, hoje: DataISO
 }
 
 /** Reservas do discente que ainda têm dias a partir de hoje. */
-export function reservasAtivasDe(reservas: Reserva[], email: string, semestre: Semestre, hoje: DataISO): Reserva[] {
+export function reservasAtivasDe(
+  reservas: Reserva[],
+  email: string,
+  semestre: Semestre,
+  hoje: DataISO,
+): Reserva[] {
   return reservas.filter((r) => r.emailDiscente === email && datasFuturas(r, semestre, hoje).length > 0);
 }
 
 /** A baia que o discente já usa no semestre, considerando só reservas com dias a partir de hoje. */
-export function baiaDoDiscente(reservas: Reserva[], email: string, semestre: Semestre, hoje: DataISO): number | null {
-  const r = reservas.find((x) => x.emailDiscente === email && datasFuturas(x, semestre, hoje).length > 0);
+export function baiaDoDiscente(
+  reservas: Reserva[],
+  email: string,
+  semestre: Semestre,
+  hoje: DataISO,
+): number | null {
+  const r = reservas.find(
+    (x) => x.emailDiscente === email && datasFuturas(x, semestre, hoje).length > 0,
+  );
   return r?.baia ?? null;
 }
 
@@ -85,7 +121,10 @@ export function descreverRegra(regra: Regra): string {
     case "periodo":
       return `Todo dia letivo, ${formatarDataCurta(regra.inicio)} a ${formatarDataCurta(regra.fim)}`;
     case "semana":
-      return `${[...regra.diasSemana].sort().map((d) => DIA_SEMANA_CURTO[d]).join(", ")} · ${formatarDataCurta(regra.inicio)} a ${formatarDataCurta(regra.fim)}`;
+      return `${[...regra.diasSemana]
+        .sort()
+        .map((d) => DIA_SEMANA_CURTO[d])
+        .join(", ")} · ${formatarDataCurta(regra.inicio)} a ${formatarDataCurta(regra.fim)}`;
     case "intervalo":
       return `${regra.intervalo === 2 ? "Dia sim, dia não" : `A cada ${regra.intervalo} dias letivos`} · ${formatarDataCurta(regra.inicio)} a ${formatarDataCurta(regra.fim)}`;
   }

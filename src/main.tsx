@@ -9,7 +9,9 @@ import "./styles.css";
 aplicarTemaDom(lerTemaSalvo());
 
 // Nada de buscar sozinho ao voltar para a aba: os dados só atualizam ao recarregar, ao reservar/cancelar ou no botão "Atualizar".
-const cliente = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, refetchOnReconnect: false } } });
+const cliente = new QueryClient({
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, refetchOnReconnect: false } },
+});
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

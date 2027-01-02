@@ -86,7 +86,13 @@ function inicioDaFileira(quantidade: number) {
 /** `vagasAntes`: posições ocupadas por algo fixo antes da primeira baia (a impressora, na fileira 1–2). */
 function fileira(numeros: number[], linha: number, vagasAntes = 0): BaiaLayout[] {
   const x0 = inicioDaFileira(numeros.length + vagasAntes) + vagasAntes * PASSO;
-  return numeros.map((numero, i) => ({ numero, x: x0 + i * PASSO, y: topo(linha), largura: L, altura: A }));
+  return numeros.map((numero, i) => ({
+    numero,
+    x: x0 + i * PASSO,
+    y: topo(linha),
+    largura: L,
+    altura: A,
+  }));
 }
 
 /** Divisória entre duas fileiras costas com costas, no meio do vão entre elas. */
@@ -108,7 +114,12 @@ export const PLANTA: Planta = {
   rotuloCorredor: { x: SALA.x + 30, y: SALA.y + SALA.altura / 2 + 20 },
   recorte: RECORTE,
   porta: { x: RECORTE.x + RECORTE.largura, y: RECORTE.y + RECORTE.altura - 14 - 56, altura: 56 },
-  armarios: { x: SALA.x + MARGEM, y: RECORTE.y + RECORTE.altura + MARGEM, largura: RECORTE.largura - 2 * MARGEM, altura: 30 },
+  armarios: {
+    x: SALA.x + MARGEM,
+    y: RECORTE.y + RECORTE.altura + MARGEM,
+    largura: RECORTE.largura - 2 * MARGEM,
+    altura: 30,
+  },
   impressora: { x: inicioDaFileira(3), y: topo(LINHA.topo), largura: L, altura: A },
   // Entre a fileira de cima e a ilha 3–5, na largura das colunas da impressora e da baia 1 (ou das baias 3 e 4).
   mesaCentral: {

@@ -32,7 +32,10 @@ const reserva: Reserva = {
 };
 
 function respostaJson(corpo: unknown, status = 200) {
-  return new Response(JSON.stringify(corpo), { status, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(corpo), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 function montar(respostas: (Response | Error)[] = []) {
@@ -51,14 +54,23 @@ function montar(respostas: (Response | Error)[] = []) {
   };
   const aoExpirar = vi.fn();
   const aoSair = vi.fn();
-  const repo = new AppsScriptRepositorio({ url: URL, fetch: fetch as unknown as typeof globalThis.fetch, armazenamento, agora: () => AGORA, aoExpirar, aoSair });
+  const repo = new AppsScriptRepositorio({
+    url: URL,
+    fetch: fetch as unknown as typeof globalThis.fetch,
+    armazenamento,
+    agora: () => AGORA,
+    aoExpirar,
+    aoSair,
+  });
   const corpoEnviado = (i = 0) => JSON.parse(String(fetch.mock.calls[i][1]?.body));
   return { repo, fetch, dados, aoExpirar, aoSair, corpoEnviado };
 }
 
 describe("expiracaoDoToken", () => {
   it("reads exp from the JWT payload in milliseconds", () => {
-    expect(expiracaoDoToken(tokenFalso(AGORA + 3_600_000))).toBe(Math.floor((AGORA + 3_600_000) / 1000) * 1000);
+    expect(expiracaoDoToken(tokenFalso(AGORA + 3_600_000))).toBe(
+      Math.floor((AGORA + 3_600_000) / 1000) * 1000,
+    );
   });
 
   it("returns null for garbage", () => {
@@ -82,12 +94,15 @@ describe("AppsScriptRepositorio", () => {
     const [url, init] = fetch.mock.calls[0];
     expect(url).toBe(URL);
     expect(init?.method).toBe("POST");
-    expect((init?.headers as Record<string, string>)["Content-Type"]).toMatch(/^text\/plain/);
+    expect(((init?.headers ?? {}) as Record<string, string>)["Content-Type"]).toMatch(/^text\/plain/);
     expect(corpoEnviado()).toEqual({ acao: "eu", token: valido });
   });
 
   it("keeps the token so the next page load restores the session", async () => {
-    const { repo, corpoEnviado } = montar([respostaJson({ ok: true, dados: ana }), respostaJson({ ok: true, dados: ana })]);
+    const { repo, corpoEnviado } = montar([
+      respostaJson({ ok: true, dados: ana }),
+      respostaJson({ ok: true, dados: ana }),
+    ]);
     await repo.entrar(valido);
     expect(await repo.sessaoAtual()).toEqual(ana);
     expect(corpoEnviado(1)).toEqual({ acao: "eu", token: valido });
@@ -100,14 +115,30 @@ describe("AppsScriptRepositorio", () => {
   });
 
   it("rejects a domain the server refuses and does not keep the token", async () => {
-    const { repo, dados } = montar([respostaJson({ ok: false, erro: { codigo: "sem-permissao", mensagem: "Use uma conta @gmail.com." } })]);
-    await expect(repo.entrar(valido)).rejects.toMatchObject({ codigo: "sem-permissao", message: "Use uma conta @gmail.com." });
+    const { repo, dados } = montar([
+      respostaJson({
+        ok: false,
+        erro: { codigo: "sem-permissao", mensagem: "Use uma conta @gmail.com." },
+      }),
+    ]);
+    await expect(repo.entrar(valido)).rejects.toMatchObject({
+      codigo: "sem-permissao",
+      message: "Use uma conta @gmail.com.",
+    });
     expect(dados.size).toBe(0);
   });
 
   it("turns a refused token at login into a readable error without firing the expiry event", async () => {
-    const { repo, aoExpirar } = montar([respostaJson({ ok: false, erro: { codigo: "nao-autenticado", mensagem: "Token emitido para outro aplicativo." } })]);
-    await expect(repo.entrar(valido)).rejects.toMatchObject({ codigo: "sem-permissao", message: "Token emitido para outro aplicativo." });
+    const { repo, aoExpirar } = montar([
+      respostaJson({
+        ok: false,
+        erro: { codigo: "nao-autenticado", mensagem: "Token emitido para outro aplicativo." },
+      }),
+    ]);
+    await expect(repo.entrar(valido)).rejects.toMatchObject({
+      codigo: "sem-permissao",
+      message: "Token emitido para outro aplicativo.",
+    });
     expect(aoExpirar).not.toHaveBeenCalled();
   });
 
@@ -120,21 +151,30 @@ describe("AppsScriptRepositorio", () => {
   });
 
   it("loads occupancy with the stored token", async () => {
-    const { repo, corpoEnviado } = montar([respostaJson({ ok: true, dados: ana }), respostaJson({ ok: true, dados: [reserva] })]);
+    const { repo, corpoEnviado } = montar([
+      respostaJson({ ok: true, dados: ana }),
+      respostaJson({ ok: true, dados: [reserva] }),
+    ]);
     await repo.entrar(valido);
     expect(await repo.ocupacao()).toEqual([reserva]);
     expect(corpoEnviado(1)).toEqual({ acao: "ocupacao", token: valido });
   });
 
   it("asks for the enabled users", async () => {
-    const { repo, corpoEnviado } = montar([respostaJson({ ok: true, dados: ana }), respostaJson({ ok: true, dados: [ana] })]);
+    const { repo, corpoEnviado } = montar([
+      respostaJson({ ok: true, dados: ana }),
+      respostaJson({ ok: true, dados: [ana] }),
+    ]);
     await repo.entrar(valido);
     expect(await repo.usuariosHabilitados()).toEqual([ana]);
     expect(corpoEnviado(1).acao).toBe("usuarios");
   });
 
   it("asks for the advisors list", async () => {
-    const { repo, corpoEnviado } = montar([respostaJson({ ok: true, dados: ana }), respostaJson({ ok: true, dados: ["Prof. A", "Prof. B"] })]);
+    const { repo, corpoEnviado } = montar([
+      respostaJson({ ok: true, dados: ana }),
+      respostaJson({ ok: true, dados: ["Prof. A", "Prof. B"] }),
+    ]);
     await repo.entrar(valido);
     expect(await repo.orientadores()).toEqual(["Prof. A", "Prof. B"]);
     expect(corpoEnviado(1)).toEqual({ acao: "orientadores", token: valido });
@@ -151,17 +191,30 @@ describe("AppsScriptRepositorio", () => {
     expect(await repo.todosUsuarios()).toEqual([pendente, ana]);
     expect(corpoEnviado(1)).toEqual({ acao: "todosUsuarios", token: valido });
     expect((await repo.definirHabilitado("novo@gmail.com", true)).habilitado).toBe(true);
-    expect(corpoEnviado(2)).toEqual({ acao: "habilitar", token: valido, email: "novo@gmail.com", habilitado: true });
+    expect(corpoEnviado(2)).toEqual({
+      acao: "habilitar",
+      token: valido,
+      email: "novo@gmail.com",
+      habilitado: true,
+    });
   });
 
   it("reads, publishes and deletes mural notices", async () => {
-    const aviso = { id: "a_1", texto: "Sala fechada", autor: "Coord", criadoEm: "2027-03-16T12:00:00.000Z" };
+    const aviso = {
+      id: "a_1",
+      texto: "Sala fechada",
+      autor: "Coord",
+      criadoEm: "2027-03-16T12:00:00.000Z",
+    };
     const { repo, corpoEnviado } = montar([
       respostaJson({ ok: true, dados: ana }),
       respostaJson({ ok: true, dados: [aviso] }),
       respostaJson({ ok: true, dados: aviso }),
       respostaJson({ ok: true, dados: [] }),
-      respostaJson({ ok: false, erro: { codigo: "limite-avisos", mensagem: "O mural já tem 3 avisos." } }),
+      respostaJson({
+        ok: false,
+        erro: { codigo: "limite-avisos", mensagem: "O mural já tem 3 avisos." },
+      }),
     ]);
     await repo.entrar(valido);
     expect(await repo.avisos()).toEqual([aviso]);
@@ -175,7 +228,10 @@ describe("AppsScriptRepositorio", () => {
 
   it("reads the room stock", async () => {
     const itens = [{ item: "Galões de água", quantidade: 2 }];
-    const { repo, corpoEnviado } = montar([respostaJson({ ok: true, dados: ana }), respostaJson({ ok: true, dados: itens })]);
+    const { repo, corpoEnviado } = montar([
+      respostaJson({ ok: true, dados: ana }),
+      respostaJson({ ok: true, dados: itens }),
+    ]);
     await repo.entrar(valido);
     expect(await repo.estoque()).toEqual(itens);
     expect(corpoEnviado(1)).toEqual({ acao: "estoque", token: valido });
@@ -183,7 +239,10 @@ describe("AppsScriptRepositorio", () => {
 
   it("saves the room stock", async () => {
     const itens = [{ item: "Café", quantidade: 4 }];
-    const { repo, corpoEnviado } = montar([respostaJson({ ok: true, dados: ana }), respostaJson({ ok: true, dados: itens })]);
+    const { repo, corpoEnviado } = montar([
+      respostaJson({ ok: true, dados: ana }),
+      respostaJson({ ok: true, dados: itens }),
+    ]);
     await repo.entrar(valido);
     expect(await repo.salvarEstoque(itens)).toEqual(itens);
     expect(corpoEnviado(1)).toEqual({ acao: "salvarEstoque", token: valido, itens });
@@ -200,8 +259,14 @@ describe("AppsScriptRepositorio", () => {
     await repo.entrar(valido);
     expect(await repo.anexos()).toEqual([anexo]);
     expect(corpoEnviado(1)).toEqual({ acao: "anexos", token: valido });
-    expect(await repo.salvarAnexo({ titulo: "Regimento", url: "https://exemplo.com/reg.pdf" })).toEqual(anexo);
-    expect(corpoEnviado(2)).toEqual({ acao: "salvarAnexo", token: valido, anexo: { titulo: "Regimento", url: "https://exemplo.com/reg.pdf" } });
+    expect(await repo.salvarAnexo({ titulo: "Regimento", url: "https://exemplo.com/reg.pdf" })).toEqual(
+      anexo,
+    );
+    expect(corpoEnviado(2)).toEqual({
+      acao: "salvarAnexo",
+      token: valido,
+      anexo: { titulo: "Regimento", url: "https://exemplo.com/reg.pdf" },
+    });
     expect(await repo.apagarAnexo("d_1")).toEqual([]);
     expect(corpoEnviado(3)).toEqual({ acao: "apagarAnexo", token: valido, id: "d_1" });
   });
@@ -216,7 +281,10 @@ describe("AppsScriptRepositorio", () => {
       regra: { modo: "unico", data: "2027-03-17" },
       aceitarParcial: false,
     };
-    const { repo, corpoEnviado } = montar([respostaJson({ ok: true, dados: ana }), respostaJson({ ok: true, dados: { reserva, ocupadas: [] } })]);
+    const { repo, corpoEnviado } = montar([
+      respostaJson({ ok: true, dados: ana }),
+      respostaJson({ ok: true, dados: { reserva, ocupadas: [] } }),
+    ]);
     await repo.entrar(valido);
     expect(await repo.reservar(pedido)).toEqual({ reserva, ocupadas: [] });
     expect(corpoEnviado(1)).toEqual({ acao: "reservar", token: valido, pedido });
@@ -227,7 +295,10 @@ describe("AppsScriptRepositorio", () => {
     const conflito = { data: "2027-03-17", turno: "manha", reserva: deOutro };
     const { repo } = montar([
       respostaJson({ ok: true, dados: ana }),
-      respostaJson({ ok: false, erro: { codigo: "conflito", mensagem: "1 data já está ocupada.", conflitos: [conflito] } }),
+      respostaJson({
+        ok: false,
+        erro: { codigo: "conflito", mensagem: "1 data já está ocupada.", conflitos: [conflito] },
+      }),
     ]);
     await repo.entrar(valido);
     const erro = await repo.ocupacao().catch((e) => e);
@@ -246,13 +317,21 @@ describe("AppsScriptRepositorio", () => {
     await repo.cancelar("r_1");
     await repo.cancelar("r_1", ["2027-03-17"]);
     expect(corpoEnviado(1)).toEqual({ acao: "cancelar", token: valido, id: "r_1" });
-    expect(corpoEnviado(2)).toEqual({ acao: "cancelar", token: valido, id: "r_1", datas: ["2027-03-17"] });
+    expect(corpoEnviado(2)).toEqual({
+      acao: "cancelar",
+      token: valido,
+      id: "r_1",
+      datas: ["2027-03-17"],
+    });
   });
 
   it("expires the session when the server refuses the token mid-use", async () => {
     const { repo, dados, aoExpirar } = montar([
       respostaJson({ ok: true, dados: ana }),
-      respostaJson({ ok: false, erro: { codigo: "nao-autenticado", mensagem: "Sua sessão expirou. Entre novamente." } }),
+      respostaJson({
+        ok: false,
+        erro: { codigo: "nao-autenticado", mensagem: "Sua sessão expirou. Entre novamente." },
+      }),
     ]);
     await repo.entrar(valido);
     await expect(repo.ocupacao()).rejects.toMatchObject({ codigo: "nao-habilitado" });
@@ -268,7 +347,12 @@ describe("AppsScriptRepositorio", () => {
   });
 
   it("reports network and HTTP failures in Portuguese", async () => {
-    const { repo } = montar([respostaJson({ ok: true, dados: ana }), new TypeError("Failed to fetch"), respostaJson({}, 500), new Response("<html>login</html>")]);
+    const { repo } = montar([
+      respostaJson({ ok: true, dados: ana }),
+      new TypeError("Failed to fetch"),
+      respostaJson({}, 500),
+      new Response("<html>login</html>"),
+    ]);
     await repo.entrar(valido);
     await expect(repo.ocupacao()).rejects.toThrow(/conexão/);
     await expect(repo.ocupacao()).rejects.toThrow(/HTTP 500/);
@@ -276,7 +360,13 @@ describe("AppsScriptRepositorio", () => {
   });
 
   it("passes unknown server errors through as plain errors", async () => {
-    const { repo } = montar([respostaJson({ ok: true, dados: ana }), respostaJson({ ok: false, erro: { codigo: "erro-interno", mensagem: "O servidor está ocupado." } })]);
+    const { repo } = montar([
+      respostaJson({ ok: true, dados: ana }),
+      respostaJson({
+        ok: false,
+        erro: { codigo: "erro-interno", mensagem: "O servidor está ocupado." },
+      }),
+    ]);
     await repo.entrar(valido);
     const erro = await repo.ocupacao().catch((e) => e);
     expect(erro).not.toBeInstanceOf(ErroRegra);
@@ -293,7 +383,12 @@ describe("AppsScriptRepositorio", () => {
   });
 
   it("explains a missing Apps Script URL", async () => {
-    const repo = new AppsScriptRepositorio({ url: "", fetch: vi.fn() as unknown as typeof fetch, armazenamento: { getItem: () => valido, setItem() {}, removeItem() {} }, agora: () => AGORA });
+    const repo = new AppsScriptRepositorio({
+      url: "",
+      fetch: vi.fn() as unknown as typeof fetch,
+      armazenamento: { getItem: () => valido, setItem() {}, removeItem() {} },
+      agora: () => AGORA,
+    });
     await expect(repo.ocupacao()).rejects.toThrow(/VITE_APPS_SCRIPT_URL/);
   });
 });

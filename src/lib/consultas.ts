@@ -5,7 +5,15 @@ import { repositorio } from "../data";
 import { EVENTO_SESSAO_EXPIRADA } from "../data/repositorio";
 import { momentoPadrao, type Momento } from "../domain/calendario";
 import type { PedidoReserva } from "../domain/regras";
-import type { Anexo, DadosAnexo, DadosEventoAcademico, DataISO, EventoAcademico, ItemEstoque, Usuario } from "../domain/tipos";
+import type {
+  Anexo,
+  DadosAnexo,
+  DadosEventoAcademico,
+  DataISO,
+  EventoAcademico,
+  ItemEstoque,
+  Usuario,
+} from "../domain/tipos";
 import { agora } from "./relogio";
 
 export const CHAVES = {
@@ -32,14 +40,19 @@ export function useSessao() {
     window.addEventListener(EVENTO_SESSAO_EXPIRADA, expirar);
     return () => window.removeEventListener(EVENTO_SESSAO_EXPIRADA, expirar);
   }, [cliente]);
-  return useQuery({ queryKey: CHAVES.sessao, queryFn: () => repositorio.sessaoAtual(), staleTime: Infinity });
+  return useQuery({
+    queryKey: CHAVES.sessao,
+    queryFn: () => repositorio.sessaoAtual(),
+    staleTime: Infinity,
+  });
 }
 
 export function useEntrar() {
   const cliente = useQueryClient();
   return useMutation({
     /** `credencial`: o e-mail escolhido na demonstração ou o ID token do Google no modo apps-script. */
-    mutationFn: ({ credencial, nome }: { credencial: string; nome?: string }) => repositorio.entrar(credencial, nome),
+    mutationFn: ({ credencial, nome }: { credencial: string; nome?: string }) =>
+      repositorio.entrar(credencial, nome),
     onSuccess: (usuario) => {
       cliente.removeQueries({ queryKey: CHAVES.ocupacao });
       cliente.setQueryData<Usuario | null>(CHAVES.sessao, usuario);
@@ -83,7 +96,12 @@ export function useOcupacao() {
 }
 
 export function useUsuariosHabilitados(ativo: boolean) {
-  return useQuery({ queryKey: CHAVES.usuarios, queryFn: () => repositorio.usuariosHabilitados(), enabled: ativo, staleTime: 60_000 });
+  return useQuery({
+    queryKey: CHAVES.usuarios,
+    queryFn: () => repositorio.usuariosHabilitados(),
+    enabled: ativo,
+    staleTime: 60_000,
+  });
 }
 
 /** Mural da tela inicial. Como a ocupação, só recarrega no "Atualizar" ou ao abrir a página. */
@@ -93,7 +111,11 @@ export function useAvisos() {
 
 /** O que tem na sala. Só recarrega no "Atualizar" ou ao abrir a página. */
 export function useEstoque() {
-  return useQuery({ queryKey: CHAVES.estoque, queryFn: () => repositorio.estoque(), staleTime: Infinity });
+  return useQuery({
+    queryKey: CHAVES.estoque,
+    queryFn: () => repositorio.estoque(),
+    staleTime: Infinity,
+  });
 }
 
 export function useSalvarEstoque() {
@@ -113,7 +135,11 @@ export function useAvisarEstoque() {
 }
 
 export function useEventosAcademicos() {
-  return useQuery({ queryKey: CHAVES.calendario, queryFn: () => repositorio.eventosAcademicos(), staleTime: Infinity });
+  return useQuery({
+    queryKey: CHAVES.calendario,
+    queryFn: () => repositorio.eventosAcademicos(),
+    staleTime: Infinity,
+  });
 }
 
 export function useSalvarEventoAcademico() {
@@ -188,21 +214,30 @@ export function useApagarAviso() {
 
 /** Lista de gerenciar usuários (admin). */
 export function useTodosUsuarios(ativo: boolean) {
-  return useQuery({ queryKey: CHAVES.todosUsuarios, queryFn: () => repositorio.todosUsuarios(), enabled: ativo, staleTime: 30_000 });
+  return useQuery({
+    queryKey: CHAVES.todosUsuarios,
+    queryFn: () => repositorio.todosUsuarios(),
+    enabled: ativo,
+    staleTime: 30_000,
+  });
 }
 
 /** Liga/desliga o acesso já na tela (otimista) e desfaz se o servidor recusar. */
 export function useDefinirHabilitado() {
   const cliente = useQueryClient();
   return useMutation({
-    mutationFn: ({ email, habilitado }: { email: string; habilitado: boolean }) => repositorio.definirHabilitado(email, habilitado),
+    mutationFn: ({ email, habilitado }: { email: string; habilitado: boolean }) =>
+      repositorio.definirHabilitado(email, habilitado),
     onMutate: async ({ email, habilitado }) => {
       await cliente.cancelQueries({ queryKey: CHAVES.todosUsuarios });
       const antes = cliente.getQueryData<Usuario[]>(CHAVES.todosUsuarios);
-      cliente.setQueryData<Usuario[]>(CHAVES.todosUsuarios, (lista) => lista?.map((u) => (u.email === email ? { ...u, habilitado } : u)));
+      cliente.setQueryData<Usuario[]>(CHAVES.todosUsuarios, (lista) =>
+        lista?.map((u) => (u.email === email ? { ...u, habilitado } : u)),
+      );
       return { antes };
     },
-    onError: (_e, _v, contexto) => contexto?.antes && cliente.setQueryData(CHAVES.todosUsuarios, contexto.antes),
+    onError: (_e, _v, contexto) =>
+      contexto?.antes && cliente.setQueryData(CHAVES.todosUsuarios, contexto.antes),
     onSettled: () => {
       cliente.invalidateQueries({ queryKey: CHAVES.todosUsuarios });
       cliente.invalidateQueries({ queryKey: CHAVES.usuarios });
@@ -211,7 +246,12 @@ export function useDefinirHabilitado() {
 }
 
 export function useOrientadores(ativo: boolean) {
-  return useQuery({ queryKey: CHAVES.orientadores, queryFn: () => repositorio.orientadores(), enabled: ativo, staleTime: 10 * 60_000 });
+  return useQuery({
+    queryKey: CHAVES.orientadores,
+    queryFn: () => repositorio.orientadores(),
+    enabled: ativo,
+    staleTime: 10 * 60_000,
+  });
 }
 
 export function useReservar() {

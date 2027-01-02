@@ -3,7 +3,15 @@ import { diaSemana, somarDias } from "../domain/datas";
 import { TURNO_INFO, type DataISO, type DiaSemana, type Turno } from "../domain/tipos";
 
 const FUSO = "America/Sao_Paulo";
-const DIA_RRULE: Record<DiaSemana, string> = { 0: "SU", 1: "MO", 2: "TU", 3: "WE", 4: "TH", 5: "FR", 6: "SA" };
+const DIA_RRULE: Record<DiaSemana, string> = {
+  0: "SU",
+  1: "MO",
+  2: "TU",
+  3: "WE",
+  4: "TH",
+  5: "FR",
+  6: "SA",
+};
 
 /** "2027-03-17" + 480 min → "20270317T080000" (hora local da sala). */
 function dataHora(data: DataISO, minutos: number): string {
@@ -37,7 +45,10 @@ export function recorrencia(datas: DataISO[], turno: Turno): string | null {
   // UNTIL em UTC: 02:59Z do dia seguinte é 23:59 do último dia em Brasília (UTC-3).
   const ate = `${somarDias(ultima, 1).replace(/-/g, "")}T025959Z`;
   const linhas = [`RRULE:FREQ=WEEKLY;BYDAY=${dias.map((d) => DIA_RRULE[d]).join(",")};UNTIL=${ate}`];
-  if (excluidas.length) linhas.push(`EXDATE;TZID=${FUSO}:${excluidas.map((d) => dataHora(d, TURNO_INFO[turno].inicio)).join(",")}`);
+  if (excluidas.length)
+    linhas.push(
+      `EXDATE;TZID=${FUSO}:${excluidas.map((d) => dataHora(d, TURNO_INFO[turno].inicio)).join(",")}`,
+    );
   return linhas.join("\n");
 }
 
@@ -55,7 +66,17 @@ export function descricaoDoEvento(url: string): string {
 }
 
 /** Link "Adicionar ao Google Agenda" com um evento (repetido) para um turno da reserva. */
-export function linkGoogleAgenda({ mesa, turno, datas, url = "" }: { mesa: number; turno: Turno; datas: DataISO[]; url?: string }): string {
+export function linkGoogleAgenda({
+  mesa,
+  turno,
+  datas,
+  url = "",
+}: {
+  mesa: number;
+  turno: Turno;
+  datas: DataISO[];
+  url?: string;
+}): string {
   const ordenadas = [...new Set(datas)].sort();
   const primeira = ordenadas[0];
   const { inicio, fim } = TURNO_INFO[turno];
@@ -73,11 +94,17 @@ export function linkGoogleAgenda({ mesa, turno, datas, url = "" }: { mesa: numbe
 }
 
 /** Um link por turno: o Google Agenda cria um evento por vez. */
-export function linksDaReserva(mesa: number, turnos: Turno[], datas: DataISO[]): { rotulo: string; href: string }[] {
+export function linksDaReserva(
+  mesa: number,
+  turnos: Turno[],
+  datas: DataISO[],
+): { rotulo: string; href: string }[] {
   if (!datas.length) return [];
-  const url = typeof window === "undefined" ? "" : `${window.location.origin}${window.location.pathname}`;
+  const url =
+    typeof window === "undefined" ? "" : `${window.location.origin}${window.location.pathname}`;
   return turnos.map((turno) => ({
-    rotulo: turnos.length === 1 ? "Adicionar ao Google Agenda" : `Google Agenda · ${TURNO_INFO[turno].rotulo}`,
+    rotulo:
+      turnos.length === 1 ? "Adicionar ao Google Agenda" : `Google Agenda · ${TURNO_INFO[turno].rotulo}`,
     href: linkGoogleAgenda({ mesa, turno, datas, url }),
   }));
 }

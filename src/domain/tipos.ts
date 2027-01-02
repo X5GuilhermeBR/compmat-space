@@ -1,7 +1,10 @@
 export const TURNOS = ["manha", "tarde", "noite"] as const;
 export type Turno = (typeof TURNOS)[number];
 
-export const TURNO_INFO: Record<Turno, { rotulo: string; inicio: number; fim: number; horario: string }> = {
+export const TURNO_INFO: Record<
+  Turno,
+  { rotulo: string; inicio: number; fim: number; horario: string }
+> = {
   manha: { rotulo: "Manhã", inicio: 8 * 60, fim: 12 * 60, horario: "08h – 12h" },
   tarde: { rotulo: "Tarde", inicio: 12 * 60, fim: 18 * 60, horario: "12h – 18h" },
   noite: { rotulo: "Noite", inicio: 18 * 60, fim: 22 * 60, horario: "18h – 22h" },

@@ -3,7 +3,15 @@ import { useMemo } from "react";
 import { SEMESTRE } from "../config/app";
 import { formatarDataCurta } from "../domain/datas";
 import { datasFuturas, descreverRegra, descreverTurnos, ocupacaoEm } from "../domain/reservas";
-import { TURNOS, TURNO_INFO, type DataISO, type Nivel, type Reserva, type Turno, type Usuario } from "../domain/tipos";
+import {
+  TURNOS,
+  TURNO_INFO,
+  type DataISO,
+  type Nivel,
+  type Reserva,
+  type Turno,
+  type Usuario,
+} from "../domain/tipos";
 import { Avatar, classeInput, cx, IconeBusca, IconeX } from "./ui";
 
 interface ResultadoPessoa {
@@ -43,13 +51,19 @@ export function BuscaPessoas({
     if (termo.length < 2) return null;
 
     const porTurnoHoje = Object.fromEntries(
-      TURNOS.map((t) => [t, diaLetivo ? ocupacaoEm(reservas, SEMESTRE, data, t) : new Map<number, Reserva>()]),
+      TURNOS.map((t) => [
+        t,
+        diaLetivo ? ocupacaoEm(reservas, SEMESTRE, data, t) : new Map<number, Reserva>(),
+      ]),
     ) as Record<Turno, Map<number, Reserva>>;
 
     const mapa = new Map<string, ResultadoPessoa>();
     for (const r of reservas) {
       if (!r.nomeDiscente.toLowerCase().includes(termo)) continue;
-      if (datasFuturas(r, SEMESTRE, hoje).length === 0 && !TURNOS.some((t) => porTurnoHoje[t].get(r.baia)?.id === r.id)) {
+      if (
+        datasFuturas(r, SEMESTRE, hoje).length === 0 &&
+        !TURNOS.some((t) => porTurnoHoje[t].get(r.baia)?.id === r.id)
+      ) {
         continue;
       }
       const chave = `${r.baia}:${r.emailDiscente ?? r.nomeDiscente.toLowerCase()}`;
@@ -124,7 +138,11 @@ export function BuscaPessoas({
             ) : (
               <ul className="mt-2.5 space-y-1.5">
                 {resultados.map((p) => {
-                  const turnoAlvo = p.turnoNoDia ?? (p.turnos.includes(turnoSelecionado) ? turnoSelecionado : p.turnos[0] ?? turnoSelecionado);
+                  const turnoAlvo =
+                    p.turnoNoDia ??
+                    (p.turnos.includes(turnoSelecionado)
+                      ? turnoSelecionado
+                      : (p.turnos[0] ?? turnoSelecionado));
                   const noTurnoAtual = p.turnoNoDia === turnoSelecionado;
                   return (
                     <li key={p.chave}>
@@ -195,11 +213,14 @@ function QuemEstaAqui({
     () =>
       TURNOS.map((turno) => ({
         turno,
-        pessoas: diaLetivo ? [...ocupacaoEm(reservas, SEMESTRE, data, turno).values()].sort((a, b) => a.baia - b.baia) : [],
+        pessoas: diaLetivo
+          ? [...ocupacaoEm(reservas, SEMESTRE, data, turno).values()].sort((a, b) => a.baia - b.baia)
+          : [],
       })),
     [reservas, data, diaLetivo],
   );
-  const total = new Set(grupos.flatMap((g) => g.pessoas.map((r) => r.emailDiscente ?? r.nomeDiscente))).size;
+  const total = new Set(grupos.flatMap((g) => g.pessoas.map((r) => r.emailDiscente ?? r.nomeDiscente)))
+    .size;
   const titulo = data === hoje ? "Quem está aqui hoje" : `Quem vem em ${formatarDataCurta(data)}`;
 
   return (
@@ -213,14 +234,21 @@ function QuemEstaAqui({
         )}
       </div>
       {total === 0 ? (
-        <p className="mt-2 text-sm text-suave">{diaLetivo ? "Ninguém reservou neste dia." : "Sem expediente neste dia."}</p>
+        <p className="mt-2 text-sm text-suave">
+          {diaLetivo ? "Ninguém reservou neste dia." : "Sem expediente neste dia."}
+        </p>
       ) : (
         <div className="mt-2 max-h-80 space-y-3 overflow-y-auto pr-1 lg:max-h-[31rem]">
           {grupos
             .filter((g) => g.pessoas.length)
             .map((g) => (
               <div key={g.turno}>
-                <div className={cx("mb-1 text-[11px] font-medium", g.turno === turnoSelecionado ? "text-destaque" : "text-suave")}>
+                <div
+                  className={cx(
+                    "mb-1 text-[11px] font-medium",
+                    g.turno === turnoSelecionado ? "text-destaque" : "text-suave",
+                  )}
+                >
                   {TURNO_INFO[g.turno].rotulo} · {TURNO_INFO[g.turno].horario}
                 </div>
                 <ul className="space-y-0.5">
@@ -234,9 +262,13 @@ function QuemEstaAqui({
                         <Avatar nome={r.nomeDiscente} foto={r.fotoDiscente} cor={r.nivel} tamanho="sm" />
                         <span className="min-w-0 flex-1 truncate text-sm">
                           {r.nomeDiscente}
-                          {r.emailDiscente === usuario.email && <span className="ml-1.5 text-xs text-destaque">(você)</span>}
+                          {r.emailDiscente === usuario.email && (
+                            <span className="ml-1.5 text-xs text-destaque">(você)</span>
+                          )}
                         </span>
-                        <span className="shrink-0 rounded-md bg-surface-2 px-1.5 py-0.5 text-xs tabular-nums text-suave">Mesa {r.baia}</span>
+                        <span className="shrink-0 rounded-md bg-surface-2 px-1.5 py-0.5 text-xs tabular-nums text-suave">
+                          Mesa {r.baia}
+                        </span>
                       </button>
                     </li>
                   ))}

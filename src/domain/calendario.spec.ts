@@ -18,31 +18,60 @@ describe("turnoEm", () => {
 describe("momentoPadrao", () => {
   it("shows the current afternoon on a Tuesday at 14h", () => {
     const m = momentoPadrao(SEMESTRE, em("2027-03-16T14:32"));
-    expect(m).toMatchObject({ data: "2027-03-16", turno: "tarde", situacao: "agora", minutos: 14 * 60 + 32 });
+    expect(m).toMatchObject({
+      data: "2027-03-16",
+      turno: "tarde",
+      situacao: "agora",
+      minutos: 14 * 60 + 32,
+    });
   });
 
   it("shows the next morning after 22h", () => {
-    expect(momentoPadrao(SEMESTRE, em("2027-03-16T23:10"))).toMatchObject({ data: "2027-03-17", turno: "manha", situacao: "fora-horario" });
+    expect(momentoPadrao(SEMESTRE, em("2027-03-16T23:10"))).toMatchObject({
+      data: "2027-03-17",
+      turno: "manha",
+      situacao: "fora-horario",
+    });
   });
 
   it("shows the same morning before 8h", () => {
-    expect(momentoPadrao(SEMESTRE, em("2027-03-16T06:00"))).toMatchObject({ data: "2027-03-16", turno: "manha", situacao: "fora-horario" });
+    expect(momentoPadrao(SEMESTRE, em("2027-03-16T06:00"))).toMatchObject({
+      data: "2027-03-16",
+      turno: "manha",
+      situacao: "fora-horario",
+    });
   });
 
   it("jumps from Friday night to Monday morning", () => {
-    expect(momentoPadrao(SEMESTRE, em("2027-03-19T22:30"))).toMatchObject({ data: "2027-03-22", turno: "manha" });
+    expect(momentoPadrao(SEMESTRE, em("2027-03-19T22:30"))).toMatchObject({
+      data: "2027-03-22",
+      turno: "manha",
+    });
   });
 
   it("jumps from a weekend or holiday to the next school day", () => {
-    expect(momentoPadrao(SEMESTRE, em("2027-03-20T10:00"))).toMatchObject({ data: "2027-03-22", situacao: "sem-expediente" });
-    expect(momentoPadrao(SEMESTRE, em("2027-04-21T10:00"))).toMatchObject({ data: "2027-04-22", situacao: "sem-expediente" });
+    expect(momentoPadrao(SEMESTRE, em("2027-03-20T10:00"))).toMatchObject({
+      data: "2027-03-22",
+      situacao: "sem-expediente",
+    });
+    expect(momentoPadrao(SEMESTRE, em("2027-04-21T10:00"))).toMatchObject({
+      data: "2027-04-22",
+      situacao: "sem-expediente",
+    });
   });
 
   it("shows the first school day before the semester starts", () => {
-    expect(momentoPadrao(SEMESTRE, em("2026-12-02T10:00"))).toMatchObject({ data: "2027-03-01", turno: "manha", situacao: "antes-semestre" });
+    expect(momentoPadrao(SEMESTRE, em("2026-12-02T10:00"))).toMatchObject({
+      data: "2027-03-01",
+      turno: "manha",
+      situacao: "antes-semestre",
+    });
   });
 
   it("shows the last school day after the semester ends", () => {
-    expect(momentoPadrao(SEMESTRE, em("2027-08-10T10:00"))).toMatchObject({ data: "2027-07-30", situacao: "apos-semestre" });
+    expect(momentoPadrao(SEMESTRE, em("2027-08-10T10:00"))).toMatchObject({
+      data: "2027-07-30",
+      situacao: "apos-semestre",
+    });
   });
 });

@@ -90,7 +90,8 @@ function resolverClima(api: RespostaOpenMeteo | null | undefined, data: DataISO)
       tempMin: Math.round(api.daily.temperature_2m_min?.[idx] ?? 21),
       tempMax: Math.round(api.daily.temperature_2m_max?.[idx] ?? 28),
       probChuva: Math.round(api.daily.precipitation_probability_max?.[idx] ?? 0),
-      codigoClima: (idx === 0 ? api.current?.weather_code : undefined) ?? api.daily.weather_code?.[idx] ?? 0,
+      codigoClima:
+        (idx === 0 ? api.current?.weather_code : undefined) ?? api.daily.weather_code?.[idx] ?? 0,
       ehAgoraReal: data === hojeReal,
     };
   }
@@ -151,10 +152,21 @@ export function ClimaSala({ data }: { data: DataISO }) {
           : "border-borda bg-surface text-texto",
       )}
     >
-      <IconeClima chuvoso={alertaChuva} nublado={clima.codigoClima >= 2} className="size-3.5 shrink-0 text-doutorado" />
+      <IconeClima
+        chuvoso={alertaChuva}
+        nublado={clima.codigoClima >= 2}
+        className="size-3.5 shrink-0 text-doutorado"
+      />
       <span className="tabular-nums font-semibold">{textoTemp}</span>
-      <span className="text-borda-forte" aria-hidden>·</span>
-      <span className={cx("inline-flex items-center gap-1 tabular-nums", alertaChuva ? "font-semibold text-destaque" : "text-suave")}>
+      <span className="text-borda-forte" aria-hidden>
+        ·
+      </span>
+      <span
+        className={cx(
+          "inline-flex items-center gap-1 tabular-nums",
+          alertaChuva ? "font-semibold text-destaque" : "text-suave",
+        )}
+      >
         <IconeGotaChuva className="size-3 shrink-0" />
         {clima.probChuva}% chuva
       </span>
@@ -162,10 +174,27 @@ export function ClimaSala({ data }: { data: DataISO }) {
   );
 }
 
-function IconeClima({ chuvoso, nublado, className }: { chuvoso: boolean; nublado: boolean; className?: string }) {
+function IconeClima({
+  chuvoso,
+  nublado,
+  className,
+}: {
+  chuvoso: boolean;
+  nublado: boolean;
+  className?: string;
+}) {
   if (chuvoso) {
     return (
-      <svg viewBox="0 0 24 24" className={cx(className, "text-destaque")} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg
+        viewBox="0 0 24 24"
+        className={cx(className, "text-destaque")}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
         <path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2" />
         <path d="M16 14v6M8 14v6M12 16v6" />
       </svg>
@@ -173,14 +202,32 @@ function IconeClima({ chuvoso, nublado, className }: { chuvoso: boolean; nublado
   }
   if (nublado) {
     return (
-      <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg
+        viewBox="0 0 24 24"
+        className={className}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
         <path d="M12 2v2M4.9 4.9l1.4 1.4M20 12h2M19.1 4.9l-1.4 1.4M16 8a4 4 0 0 0-8 0" />
         <path d="M6 19h11a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7 10a4 4 0 0 0-1 9Z" />
       </svg>
     );
   }
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
       <circle cx="12" cy="12" r="4" />
       <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
     </svg>
@@ -189,7 +236,16 @@ function IconeClima({ chuvoso, nublado, className }: { chuvoso: boolean; nublado
 
 function IconeGotaChuva({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
       <path d="M12 3s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11Z" />
     </svg>
   );

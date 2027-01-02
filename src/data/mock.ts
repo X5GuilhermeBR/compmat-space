@@ -1,6 +1,16 @@
 import { DOCUMENTOS } from "../config/documentos";
 import { EVENTOS_ACADEMICOS_INICIAIS } from "../domain/calendarioAcademico";
-import type { Anexo, Aviso, EventoAcademico, ItemEstoque, Nivel, Regra, Reserva, Turno, Usuario } from "../domain/tipos";
+import type {
+  Anexo,
+  Aviso,
+  EventoAcademico,
+  ItemEstoque,
+  Nivel,
+  Regra,
+  Reserva,
+  Turno,
+  Usuario,
+} from "../domain/tipos";
 
 /** Pessoas e reservas fictícias de 2027/1 para a demonstração. */
 
@@ -27,28 +37,138 @@ interface Semente {
 }
 
 const SEMENTES: Semente[] = [
-  { nome: "Ana Souza", email: "ana.souza@gmail.com", nivel: "mestrado", baia: 1, turnos: ["manha", "tarde"], regra: { modo: "semana", ...SEMESTRE_TODO, diasSemana: [1, 2, 4] } },
-  { nome: "Bruno Lima", email: "bruno.lima@gmail.com", nivel: "doutorado", baia: 1, turnos: ["noite"], regra: { modo: "semana", ...SEMESTRE_TODO, diasSemana: [2, 4] } },
-  { nome: "Carla Mendes", email: "carla.mendes@gmail.com", nivel: "doutorado", baia: 2, turnos: ["manha"], regra: { modo: "periodo", ...SEMESTRE_TODO } },
-  { nome: "Diego Ferreira", email: "diego.ferreira@gmail.com", nivel: "mestrado", baia: 2, turnos: ["tarde"], regra: { modo: "intervalo", ...SEMESTRE_TODO, intervalo: 2 } },
-  { nome: "Eduarda Nunes", email: "eduarda.nunes@gmail.com", nivel: "doutorado", baia: 3, turnos: ["manha", "tarde", "noite"], regra: { modo: "semana", ...SEMESTRE_TODO, diasSemana: [1, 3, 5] } },
-  { nome: "Felipe Araújo", email: "felipe.araujo@gmail.com", nivel: "mestrado", baia: 3, turnos: ["manha", "tarde"], regra: { modo: "semana", ...SEMESTRE_TODO, diasSemana: [2, 4] } },
-  { nome: "Gabriela Rocha", email: "gabriela.rocha@gmail.com", nivel: "mestrado", baia: 4, turnos: ["tarde"], regra: { modo: "periodo", ...SEMESTRE_TODO }, semOrientador: true },
-  { nome: "Henrique Castro", email: "henrique.castro@gmail.com", nivel: "doutorado", baia: 5, turnos: ["manha"], regra: { modo: "periodo", inicio: "2027-03-01", fim: "2027-04-30" } },
-  { nome: "Isabela Martins", email: "isabela.martins@gmail.com", nivel: "mestrado", baia: 5, turnos: ["manha"], regra: { modo: "periodo", inicio: "2027-05-03", fim: "2027-07-31" } },
-  { nome: "João Pedro Silva", email: "joao.silva@gmail.com", nivel: "doutorado", baia: 6, turnos: ["manha", "tarde"], regra: { modo: "periodo", ...SEMESTRE_TODO } },
-  { nome: "Larissa Gomes", email: "larissa.gomes@gmail.com", nivel: "mestrado", baia: 7, turnos: ["tarde", "noite"], regra: { modo: "semana", ...SEMESTRE_TODO, diasSemana: [1, 3] } },
-  { nome: "Marcos Vieira", email: "marcos.vieira@gmail.com", nivel: "doutorado", baia: 8, turnos: ["manha"], regra: { modo: "intervalo", ...SEMESTRE_TODO, intervalo: 3 } },
-  { nome: "Natália Barros", email: "natalia.barros@gmail.com", nivel: "doutorado", baia: 9, turnos: ["manha", "tarde"], regra: { modo: "periodo", ...SEMESTRE_TODO } },
+  {
+    nome: "Ana Souza",
+    email: "ana.souza@gmail.com",
+    nivel: "mestrado",
+    baia: 1,
+    turnos: ["manha", "tarde"],
+    regra: { modo: "semana", ...SEMESTRE_TODO, diasSemana: [1, 2, 4] },
+  },
+  {
+    nome: "Bruno Lima",
+    email: "bruno.lima@gmail.com",
+    nivel: "doutorado",
+    baia: 1,
+    turnos: ["noite"],
+    regra: { modo: "semana", ...SEMESTRE_TODO, diasSemana: [2, 4] },
+  },
+  {
+    nome: "Carla Mendes",
+    email: "carla.mendes@gmail.com",
+    nivel: "doutorado",
+    baia: 2,
+    turnos: ["manha"],
+    regra: { modo: "periodo", ...SEMESTRE_TODO },
+  },
+  {
+    nome: "Diego Ferreira",
+    email: "diego.ferreira@gmail.com",
+    nivel: "mestrado",
+    baia: 2,
+    turnos: ["tarde"],
+    regra: { modo: "intervalo", ...SEMESTRE_TODO, intervalo: 2 },
+  },
+  {
+    nome: "Eduarda Nunes",
+    email: "eduarda.nunes@gmail.com",
+    nivel: "doutorado",
+    baia: 3,
+    turnos: ["manha", "tarde", "noite"],
+    regra: { modo: "semana", ...SEMESTRE_TODO, diasSemana: [1, 3, 5] },
+  },
+  {
+    nome: "Felipe Araújo",
+    email: "felipe.araujo@gmail.com",
+    nivel: "mestrado",
+    baia: 3,
+    turnos: ["manha", "tarde"],
+    regra: { modo: "semana", ...SEMESTRE_TODO, diasSemana: [2, 4] },
+  },
+  {
+    nome: "Gabriela Rocha",
+    email: "gabriela.rocha@gmail.com",
+    nivel: "mestrado",
+    baia: 4,
+    turnos: ["tarde"],
+    regra: { modo: "periodo", ...SEMESTRE_TODO },
+    semOrientador: true,
+  },
+  {
+    nome: "Henrique Castro",
+    email: "henrique.castro@gmail.com",
+    nivel: "doutorado",
+    baia: 5,
+    turnos: ["manha"],
+    regra: { modo: "periodo", inicio: "2027-03-01", fim: "2027-04-30" },
+  },
+  {
+    nome: "Isabela Martins",
+    email: "isabela.martins@gmail.com",
+    nivel: "mestrado",
+    baia: 5,
+    turnos: ["manha"],
+    regra: { modo: "periodo", inicio: "2027-05-03", fim: "2027-07-31" },
+  },
+  {
+    nome: "João Pedro Silva",
+    email: "joao.silva@gmail.com",
+    nivel: "doutorado",
+    baia: 6,
+    turnos: ["manha", "tarde"],
+    regra: { modo: "periodo", ...SEMESTRE_TODO },
+  },
+  {
+    nome: "Larissa Gomes",
+    email: "larissa.gomes@gmail.com",
+    nivel: "mestrado",
+    baia: 7,
+    turnos: ["tarde", "noite"],
+    regra: { modo: "semana", ...SEMESTRE_TODO, diasSemana: [1, 3] },
+  },
+  {
+    nome: "Marcos Vieira",
+    email: "marcos.vieira@gmail.com",
+    nivel: "doutorado",
+    baia: 8,
+    turnos: ["manha"],
+    regra: { modo: "intervalo", ...SEMESTRE_TODO, intervalo: 3 },
+  },
+  {
+    nome: "Natália Barros",
+    email: "natalia.barros@gmail.com",
+    nivel: "doutorado",
+    baia: 9,
+    turnos: ["manha", "tarde"],
+    regra: { modo: "periodo", ...SEMESTRE_TODO },
+  },
   {
     nome: "Otávio Ribeiro",
     email: "otavio.ribeiro@gmail.com",
     nivel: "mestrado",
     baia: 10,
     turnos: ["tarde"],
-    regra: { modo: "avulsas", datas: ["2027-03-02", "2027-03-09", "2027-03-16", "2027-03-17", "2027-04-06", "2027-05-11", "2027-06-15"] },
+    regra: {
+      modo: "avulsas",
+      datas: [
+        "2027-03-02",
+        "2027-03-09",
+        "2027-03-16",
+        "2027-03-17",
+        "2027-04-06",
+        "2027-05-11",
+        "2027-06-15",
+      ],
+    },
   },
-  { nome: "Paula Teixeira", email: "paula.teixeira@gmail.com", nivel: "mestrado", baia: 11, turnos: ["manha"], regra: { modo: "semana", ...SEMESTRE_TODO, diasSemana: [2, 3, 4] } },
+  {
+    nome: "Paula Teixeira",
+    email: "paula.teixeira@gmail.com",
+    nivel: "mestrado",
+    baia: 11,
+    turnos: ["manha"],
+    regra: { modo: "semana", ...SEMESTRE_TODO, diasSemana: [2, 3, 4] },
+  },
   {
     nome: "Rafael Moreira",
     email: "rafael.moreira@gmail.com",
@@ -58,12 +178,55 @@ const SEMENTES: Semente[] = [
     regra: { modo: "periodo", ...SEMESTRE_TODO },
     excecoes: ["2027-04-12", "2027-04-13", "2027-04-14", "2027-04-15", "2027-04-16"],
   },
-  { nome: "Sofia Cardoso", email: "sofia.cardoso@gmail.com", nivel: "mestrado", baia: 14, turnos: ["tarde"], regra: { modo: "unico", data: "2027-03-03" }, semOrientador: true },
-  { nome: "Tiago Fernandes", email: "tiago.fernandes@gmail.com", nivel: "doutorado", baia: 15, turnos: ["manha", "tarde"], regra: { modo: "semana", ...SEMESTRE_TODO, diasSemana: [1, 2, 3, 4] } },
-  { nome: "Vitória Lopes", email: "vitoria.lopes@gmail.com", nivel: "mestrado", baia: 17, turnos: ["noite"], regra: { modo: "periodo", ...SEMESTRE_TODO } },
-  { nome: "Lucas Almeida", email: "lucas.almeida@gmail.com", nivel: "doutorado", baia: 18, turnos: ["manha"], regra: { modo: "periodo", ...SEMESTRE_TODO } },
-  { nome: "Beatriz Santos", email: "beatriz.santos@gmail.com", nivel: "mestrado", baia: 19, turnos: ["tarde"], regra: { modo: "intervalo", ...SEMESTRE_TODO, intervalo: 2 } },
-  { nome: "Mateus Correia", email: "mateus.correia@gmail.com", nivel: "doutorado", baia: 20, turnos: ["manha", "tarde"], regra: { modo: "semana", ...SEMESTRE_TODO, diasSemana: [1, 5] } },
+  {
+    nome: "Sofia Cardoso",
+    email: "sofia.cardoso@gmail.com",
+    nivel: "mestrado",
+    baia: 14,
+    turnos: ["tarde"],
+    regra: { modo: "unico", data: "2027-03-03" },
+    semOrientador: true,
+  },
+  {
+    nome: "Tiago Fernandes",
+    email: "tiago.fernandes@gmail.com",
+    nivel: "doutorado",
+    baia: 15,
+    turnos: ["manha", "tarde"],
+    regra: { modo: "semana", ...SEMESTRE_TODO, diasSemana: [1, 2, 3, 4] },
+  },
+  {
+    nome: "Vitória Lopes",
+    email: "vitoria.lopes@gmail.com",
+    nivel: "mestrado",
+    baia: 17,
+    turnos: ["noite"],
+    regra: { modo: "periodo", ...SEMESTRE_TODO },
+  },
+  {
+    nome: "Lucas Almeida",
+    email: "lucas.almeida@gmail.com",
+    nivel: "doutorado",
+    baia: 18,
+    turnos: ["manha"],
+    regra: { modo: "periodo", ...SEMESTRE_TODO },
+  },
+  {
+    nome: "Beatriz Santos",
+    email: "beatriz.santos@gmail.com",
+    nivel: "mestrado",
+    baia: 19,
+    turnos: ["tarde"],
+    regra: { modo: "intervalo", ...SEMESTRE_TODO, intervalo: 2 },
+  },
+  {
+    nome: "Mateus Correia",
+    email: "mateus.correia@gmail.com",
+    nivel: "doutorado",
+    baia: 20,
+    turnos: ["manha", "tarde"],
+    regra: { modo: "semana", ...SEMESTRE_TODO, diasSemana: [1, 5] },
+  },
 ];
 
 export const ADMINS_DEMO: Usuario[] = [
@@ -108,15 +271,26 @@ export function dadosIniciais(): {
     criadoEm,
     atualizadoEm: criadoEm,
   }));
-  const discentes: Usuario[] = SEMENTES.map((s) => ({ email: s.email, nome: s.nome, habilitado: true, admin: false }));
+  const discentes: Usuario[] = SEMENTES.map((s) => ({
+    email: s.email,
+    nome: s.nome,
+    habilitado: true,
+    admin: false,
+  }));
   const avisos: Aviso[] = [
     {
       id: "a_demo_1",
-      texto: "Bem-vindos ao COMPMAT Space! Reserve sua mesa para o semestre e, se desistir de algum dia, cancele para liberar o lugar.",
+      texto:
+        "Bem-vindos ao COMPMAT Space! Reserve sua mesa para o semestre e, se desistir de algum dia, cancele para liberar o lugar.",
       autor: "Coordenação do PPG",
       criadoEm,
     },
-    { id: "a_demo_2", texto: "A sala 6145 fica fechada para limpeza na sexta, 19/03, das 8h às 10h.", autor: "Secretaria do PPG", criadoEm: "2027-02-21T12:00:00.000Z" },
+    {
+      id: "a_demo_2",
+      texto: "A sala 6145 fica fechada para limpeza na sexta, 19/03, das 8h às 10h.",
+      autor: "Secretaria do PPG",
+      criadoEm: "2027-02-21T12:00:00.000Z",
+    },
   ];
   return {
     usuarios: [...ADMINS_DEMO, ...discentes, ...SEM_RESERVA, ...PENDENTES_DEMO],

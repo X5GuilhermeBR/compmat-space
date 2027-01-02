@@ -48,10 +48,17 @@ export function carregarGoogle(): Promise<GoogleId> {
     script.src = URL_SCRIPT;
     script.async = true;
     script.defer = true;
-    script.onload = () => (window.google?.accounts?.id ? resolve(window.google.accounts.id) : reject(new Error("Google Identity Services indisponível.")));
+    script.onload = () =>
+      window.google?.accounts?.id
+        ? resolve(window.google.accounts.id)
+        : reject(new Error("Google Identity Services indisponível."));
     script.onerror = () => {
       carregando = null;
-      reject(new Error("Não foi possível carregar o login do Google. Verifique sua conexão ou bloqueadores de anúncio."));
+      reject(
+        new Error(
+          "Não foi possível carregar o login do Google. Verifique sua conexão ou bloqueadores de anúncio.",
+        ),
+      );
     };
     document.head.appendChild(script);
   });

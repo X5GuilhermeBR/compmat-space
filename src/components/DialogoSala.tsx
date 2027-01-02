@@ -1,11 +1,12 @@
-import { motion } from "framer-motion"
-import { useEffect, useState, type ReactNode } from "react"
-import { LOCAL_SALA, NOME_SALA, NUMERO_SALA, REGRAS_SALA, SEMESTRE } from "../config/app"
-import { TURNOS, TURNO_INFO, type Usuario } from "../domain/tipos"
-import { ConteudoEstoque, ConteudoPix, IconePix } from "./PainelSala"
-import { Botao, cx, Dialogo, Segmentado } from "./ui"
+import { motion } from "framer-motion";
+import type { ReactNode } from "react";
+import { LOCAL_SALA, NOME_SALA, NUMERO_SALA, REGRAS_SALA, SEMESTRE } from "../config/app";
+import { TURNOS, TURNO_INFO, type Usuario } from "../domain/tipos";
+import { ConteudoEstoque } from "./EstoqueSala";
+import { ConteudoPix } from "./PixSala";
+import { Botao, cx, Dialogo, IconePix, Segmentado } from "./ui";
 
-export type AbaDialogoSala = "pix" | "estoque" | "regras"
+export type AbaDialogoSala = "pix" | "estoque" | "regras";
 
 export function DialogoSala({
   aba,
@@ -14,22 +15,14 @@ export function DialogoSala({
   aoAbrirAnexos,
   usuario,
 }: {
-  aba: AbaDialogoSala | null
-  aoMudarAba: (nova: AbaDialogoSala) => void
-  aoFechar: () => void
-  aoAbrirAnexos: () => void
-  usuario: Usuario
+  aba: AbaDialogoSala | null;
+  aoMudarAba: (nova: AbaDialogoSala) => void;
+  aoFechar: () => void;
+  aoAbrirAnexos: () => void;
+  usuario: Usuario;
 }) {
-  const [abaInterna, setAbaInterna] = useState<AbaDialogoSala>(aba ?? "pix")
-
-  useEffect(() => {
-    if (aba) setAbaInterna(aba)
-  }, [aba])
-
-  const trocar = (nova: AbaDialogoSala) => {
-    setAbaInterna(nova)
-    aoMudarAba(nova)
-  }
+  const abaInterna: AbaDialogoSala = aba ?? "pix";
+  const trocar = (nova: AbaDialogoSala) => aoMudarAba(nova);
 
   return (
     <Dialogo
@@ -72,7 +65,9 @@ export function DialogoSala({
           <PainelAba ativa={abaInterna === "regras"}>
             <div className="space-y-4 pt-1 text-sm">
               <div className="rounded-2xl border border-borda bg-surface-2/60 p-4">
-                <div className="text-xs font-semibold uppercase tracking-wide text-destaque">Localização e horários</div>
+                <div className="text-xs font-semibold uppercase tracking-wide text-destaque">
+                  Localização e horários
+                </div>
                 <div className="mt-1 font-medium">{NUMERO_SALA}</div>
                 <p className="mt-0.5 text-xs leading-relaxed text-suave">{LOCAL_SALA}</p>
                 <div className="mt-3 grid grid-cols-3 gap-2">
@@ -86,10 +81,15 @@ export function DialogoSala({
               </div>
 
               <div>
-                <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-suave">Boa convivência</div>
+                <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-suave">
+                  Boa convivência
+                </div>
                 <ul className="space-y-2">
                   {REGRAS_SALA.map((regra) => (
-                    <li key={regra} className="flex items-start gap-2.5 rounded-2xl bg-surface-2/60 px-3.5 py-2.5 text-[13px] leading-relaxed">
+                    <li
+                      key={regra}
+                      className="flex items-start gap-2.5 rounded-2xl bg-surface-2/60 px-3.5 py-2.5 text-[13px] leading-relaxed"
+                    >
                       <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-destaque" />
                       <span>{regra}</span>
                     </li>
@@ -100,14 +100,16 @@ export function DialogoSala({
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-borda p-3.5">
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-semibold">Regulamento e documentos</div>
-                  <div className="text-xs text-suave">Consulte as normas oficiais do PPG-CompMat em Anexos.</div>
+                  <div className="text-xs text-suave">
+                    Consulte as normas oficiais do PPG-CompMat em Anexos.
+                  </div>
                 </div>
                 <Botao
                   tamanho="sm"
                   className="shrink-0 whitespace-nowrap"
                   onClick={() => {
-                    aoFechar()
-                    aoAbrirAnexos()
+                    aoFechar();
+                    aoAbrirAnexos();
                   }}
                 >
                   Ver anexos
@@ -118,7 +120,7 @@ export function DialogoSala({
         </div>
       </div>
     </Dialogo>
-  )
+  );
 }
 
 function PainelAba({ ativa, children }: { ativa: boolean; children: ReactNode }) {
@@ -132,5 +134,5 @@ function PainelAba({ ativa, children }: { ativa: boolean; children: ReactNode })
     >
       {children}
     </motion.div>
-  )
+  );
 }

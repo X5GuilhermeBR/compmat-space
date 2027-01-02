@@ -2,6 +2,7 @@ import { DISCIPLINAS_COMPMAT, METADADOS_COMPETENCIAS } from "../config/disciplin
 import {
   COMPETENCIAS_INSCRICAO,
   detectarConflitosHorario,
+  extrairTemposUerj,
   filtrarDisciplinasCatalogo,
 } from "./inscricao";
 
@@ -12,7 +13,9 @@ describe("Catálogo e regras de Inscrição em Disciplinas", () => {
     expect(METADADOS_COMPETENCIAS["2027/1"].disponivel).toBe(false);
     expect(METADADOS_COMPETENCIAS["2027/2"].disponivel).toBe(false);
 
-    expect(filtrarDisciplinasCatalogo(DISCIPLINAS_COMPMAT, { competencia: "2026/2" }).length).toBeGreaterThan(15);
+    expect(
+      filtrarDisciplinasCatalogo(DISCIPLINAS_COMPMAT, { competencia: "2026/2" }).length,
+    ).toBeGreaterThan(15);
     expect(filtrarDisciplinasCatalogo(DISCIPLINAS_COMPMAT, { competencia: "2027/1" })).toEqual([]);
     expect(filtrarDisciplinasCatalogo(DISCIPLINAS_COMPMAT, { competencia: "2027/2" })).toEqual([]);
   });
@@ -49,7 +52,12 @@ describe("Catálogo e regras de Inscrição em Disciplinas", () => {
     expect(eletivasDoutorado.some((d) => d.codigo === "IME998131")).toBe(true);
   });
 
-  it("detects UERJ time slot overlaps unless marked as aproveitamento", () => {
+  it("parses UERJ schedule codes and detects overlaps unless marked as aproveitamento", () => {
+    expect(extrairTemposUerj("2ª e 4ª T3-T4")).toEqual(["2-T3", "2-T4", "4-T3", "4-T4"]);
+    expect(extrairTemposUerj("5ª T5-N2")).toEqual(["5-T5", "5-T6", "5-N1", "5-N2"]);
+    expect(extrairTemposUerj("6ª M1-M4")).toEqual(["6-M1", "6-M2", "6-M3", "6-M4"]);
+    expect(extrairTemposUerj(undefined)).toEqual([]);
+
     const algLinear = DISCIPLINAS_COMPMAT.find((d) => d.codigo === "IME02701")!;
     const modMat = DISCIPLINAS_COMPMAT.find((d) => d.codigo === "IME00706(2)")!;
 

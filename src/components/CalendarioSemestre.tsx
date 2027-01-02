@@ -130,12 +130,19 @@ export function CalendarioSemestre({
   }
 
   return (
-    <div className={cx("grid gap-x-5 gap-y-4 sm:grid-cols-3", aoClicar ? "grid-cols-1 min-[400px]:grid-cols-2" : "grid-cols-2")}>
+    <div
+      className={cx(
+        "grid gap-x-5 gap-y-4 sm:grid-cols-3",
+        aoClicar ? "grid-cols-1 min-[400px]:grid-cols-2" : "grid-cols-2",
+      )}
+    >
       {meses.map(([chave, dias]) => {
         const deslocamento = diaSemana(dias[0]) - 1;
         return (
           <div key={chave}>
-            <div className="mb-1.5 text-xs font-semibold capitalize text-suave">{formatarMesCurto(`${chave}-01`)}</div>
+            <div className="mb-1.5 text-xs font-semibold capitalize text-suave">
+              {formatarMesCurto(`${chave}-01`)}
+            </div>
             <div className="grid grid-cols-5 gap-1">
               {Array.from({ length: deslocamento }, (_, i) => (
                 <span key={`v${i}`} />
